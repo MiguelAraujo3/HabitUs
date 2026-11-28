@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: ['develop', 'master']
 
+env:
+  NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://hazarlqbdwgjpkzfsnqt.supabase.co' }}
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_CG-Kq5WgfvMq3oyDXXP-xA_RUqdmxRU' }}
+
 jobs:
   verificar:
     runs-on: ubuntu-latest
