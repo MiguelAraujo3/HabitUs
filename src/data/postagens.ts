@@ -1,4 +1,4 @@
-import { lerLista, salvarLista } from './storage';
+import { supabase } from '../lib/supabase';
 import { criarPostagem } from './modelo';
 
 export interface Postagem {
@@ -16,50 +16,152 @@ export interface DadosNovaPostagem {
   idHabito: string;
   texto: string;
   imagem: string | null;
+  dataHora?: string;
+}
+
+interface PostagemLinha {
+  id: string;
+  id_usuario: string;
+  id_habito: string;
+  texto: string;
+  imagem: string | null;
+  data_hora: string;
+}
+
+interface PostagemLinhaAtualizacao {
+  id_usuario?: string;
+  id_habito?: string;
+  texto?: string;
+  imagem?: string | null;
+  data_hora?: string;
+}
+
+function linhaParaPostagem(linha: PostagemLinha): Postagem {
+  return {
+    id: linha.id,
+    idUsuario: linha.id_usuario,
+    idHabito: linha.id_habito,
+    texto: linha.texto,
+    imagem: linha.imagem,
+    dataHora: linha.data_hora,
+  };
+}
+
+function postagemParaLinha(postagem: Postagem): PostagemLinha {
+  return {
+    id: postagem.id,
+    id_usuario: postagem.idUsuario,
+    id_habito: postagem.idHabito,
+    texto: postagem.texto,
+    imagem: postagem.imagem,
+    data_hora: postagem.dataHora,
+  };
+}
+
+function dadosParaLinhaAtualizacao(
+  dados: Partial<Omit<Postagem, 'id'>>
+): PostagemLinhaAtualizacao {
+  const linha: PostagemLinhaAtualizacao = {};
+  if (dados.idUsuario !== undefined) linha.id_usuario = dados.idUsuario;
+  if (dados.idHabito !== undefined) linha.id_habito = dados.idHabito;
+  if (dados.texto !== undefined) linha.texto = dados.texto;
+  if (dados.imagem !== undefined) linha.imagem = dados.imagem;
+  if (dados.dataHora !== undefined) linha.data_hora = dados.dataHora;
+  return linha;
 }
 
 export async function criar(dados: DadosNovaPostagem): Promise<Postagem> {
   const postagem: Postagem = criarPostagem({ id: dados.id, ...dados });
-  const lista: Postagem[] = await lerLista('postagens');
-  lista.push(postagem);
-  salvarLista('postagens', lista);
-  return postagem;
+  const linha = postagemParaLinha(postagem);
+  const { data, error } = await supabase
+    .from('postagens')
+    .insert(linha)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return linhaParaPostagem(data as PostagemLinha);
 }
 
 export async function listar(): Promise<Postagem[]> {
-  return lerLista('postagens');
+  const { data, error } = await supabase
+    .from('postagens')
+    .select('*');
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const linhas = (data ?? []) as PostagemLinha[];
+  return linhas.map(linhaParaPostagem);
 }
 
 export async function getPostsByUser(userId: string): Promise<Postagem[]> {
-  const postagens = await listar();
+  const { data, error } = await supabase
+    .from('postagens')
+    .select('*')
+    .eq('id_usuario', userId)
+    .order('data_hora', { ascending: false });
 
-  return postagens
-    .filter((postagem) => postagem.idUsuario === userId)
-    .sort((a, b) => new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime());
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const linhas = (data ?? []) as PostagemLinha[];
+  return linhas.map(linhaParaPostagem);
 }
 
 export async function buscarPorId(id: string): Promise<Postagem | null> {
-  const lista = await listar();
-  return lista.find((p) => p.id === id) || null;
+  const { data, error } = await supabase
+    .from('postagens')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return linhaParaPostagem(data as PostagemLinha);
 }
 
 export async function atualizar(
   id: string,
   dados: Partial<Omit<Postagem, 'id'>>
 ): Promise<Postagem | null> {
-  const lista = await listar();
-  const idx = lista.findIndex((p) => p.id === id);
-  if (idx === -1) return null;
-  const atualizado: Postagem = { ...lista[idx], ...dados };
-  lista[idx] = atualizado;
-  salvarLista('postagens', lista);
-  return atualizado;
+  const linhaAtualizacao = dadosParaLinhaAtualizacao(dados);
+  const { data, error } = await supabase
+    .from('postagens')
+    .update(linhaAtualizacao)
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return linhaParaPostagem(data as PostagemLinha);
 }
 
 export async function excluir(id: string): Promise<void> {
-  const lista = await listar();
-  const idx = lista.findIndex((p) => p.id === id);
-  if (idx === -1) return;
-  lista.splice(idx, 1);
-  salvarLista('postagens', lista);
+  const { error } = await supabase
+    .from('postagens')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
 }
