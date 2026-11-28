@@ -1,4 +1,4 @@
-import { lerLista, salvarLista } from './storage';
+import { supabase } from '../lib/supabase';
 import { criarCurtida } from './modelo';
 
 export interface Curtida {
@@ -18,68 +18,167 @@ export interface ResultadoAlternarCurtida {
   total: number;
 }
 
+interface CurtidaLinha {
+  id: string;
+  id_postagem: string;
+  id_usuario: string;
+}
+
+interface CurtidaLinhaAtualizacao {
+  id_postagem?: string;
+  id_usuario?: string;
+}
+
+function linhaParaCurtida(linha: CurtidaLinha): Curtida {
+  return {
+    id: linha.id,
+    idPostagem: linha.id_postagem,
+    idUsuario: linha.id_usuario,
+  };
+}
+
+function curtidaParaLinha(curtida: Curtida): CurtidaLinha {
+  return {
+    id: curtida.id,
+    id_postagem: curtida.idPostagem,
+    id_usuario: curtida.idUsuario,
+  };
+}
+
+function dadosParaLinhaAtualizacao(
+  dados: Partial<Omit<Curtida, 'id'>>
+): CurtidaLinhaAtualizacao {
+  const linha: CurtidaLinhaAtualizacao = {};
+  if (dados.idPostagem !== undefined) linha.id_postagem = dados.idPostagem;
+  if (dados.idUsuario !== undefined) linha.id_usuario = dados.idUsuario;
+  return linha;
+}
+
 export async function criar(dados: DadosNovaCurtida): Promise<Curtida> {
   const curtida: Curtida = criarCurtida({ id: dados.id, ...dados });
-  const lista: Curtida[] = await lerLista('curtidas');
-  lista.push(curtida);
-  salvarLista('curtidas', lista);
-  return curtida;
+  const linha = curtidaParaLinha(curtida);
+  const { data, error } = await supabase
+    .from('curtidas')
+    .insert(linha)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return linhaParaCurtida(data as CurtidaLinha);
 }
 
 export async function listar(): Promise<Curtida[]> {
-  return lerLista('curtidas');
+  const { data, error } = await supabase
+    .from('curtidas')
+    .select('*');
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const linhas = (data ?? []) as CurtidaLinha[];
+  return linhas.map(linhaParaCurtida);
 }
 
 export async function listarPorPostagem(idPostagem: string): Promise<Curtida[]> {
-  const lista = await listar();
-  return lista.filter((c) => c.idPostagem === idPostagem);
+  const { data, error } = await supabase
+    .from('curtidas')
+    .select('*')
+    .eq('id_postagem', idPostagem);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const linhas = (data ?? []) as CurtidaLinha[];
+  return linhas.map(linhaParaCurtida);
 }
 
 export async function alternarCurtida(
   idPostagem: string,
   idUsuario: string
 ): Promise<ResultadoAlternarCurtida> {
-  const lista = await listar();
-  const idx = lista.findIndex(
-    (c) => c.idPostagem === idPostagem && c.idUsuario === idUsuario
-  );
+  const { data: existente, error: erroBusca } = await supabase
+    .from('curtidas')
+    .select('id')
+    .eq('id_postagem', idPostagem)
+    .eq('id_usuario', idUsuario)
+    .maybeSingle();
 
-  if (idx !== -1) {
-    lista.splice(idx, 1);
-    salvarLista('curtidas', lista);
-    const total = lista.filter((c) => c.idPostagem === idPostagem).length;
-    return { curtiu: false, total };
+  if (erroBusca) {
+    throw new Error(erroBusca.message);
   }
 
-  const novaCurtida: Curtida = criarCurtida({ idPostagem, idUsuario });
-  lista.push(novaCurtida);
-  salvarLista('curtidas', lista);
-  const total = lista.filter((c) => c.idPostagem === idPostagem).length;
-  return { curtiu: true, total };
+  if (existente) {
+    const { error: erroExclusao } = await supabase
+      .from('curtidas')
+      .delete()
+      .eq('id', (existente as { id: string }).id);
+
+    if (erroExclusao) {
+      throw new Error(erroExclusao.message);
+    }
+
+    const restantes = await listarPorPostagem(idPostagem);
+    return { curtiu: false, total: restantes.length };
+  }
+
+  await criar({ idPostagem, idUsuario });
+  const atualizadas = await listarPorPostagem(idPostagem);
+  return { curtiu: true, total: atualizadas.length };
 }
 
 export async function buscarPorId(id: string): Promise<Curtida | null> {
-  const lista = await listar();
-  return lista.find((c) => c.id === id) || null;
+  const { data, error } = await supabase
+    .from('curtidas')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return linhaParaCurtida(data as CurtidaLinha);
 }
 
 export async function atualizar(
   id: string,
   dados: Partial<Omit<Curtida, 'id'>>
 ): Promise<Curtida | null> {
-  const lista = await listar();
-  const idx = lista.findIndex((c) => c.id === id);
-  if (idx === -1) return null;
-  const atualizado: Curtida = { ...lista[idx], ...dados };
-  lista[idx] = atualizado;
-  salvarLista('curtidas', lista);
-  return atualizado;
+  const linhaAtualizacao = dadosParaLinhaAtualizacao(dados);
+  const { data, error } = await supabase
+    .from('curtidas')
+    .update(linhaAtualizacao)
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return linhaParaCurtida(data as CurtidaLinha);
 }
 
 export async function excluir(id: string): Promise<void> {
-  const lista = await listar();
-  const idx = lista.findIndex((c) => c.id === id);
-  if (idx === -1) return;
-  lista.splice(idx, 1);
-  salvarLista('curtidas', lista);
+  const { error } = await supabase
+    .from('curtidas')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
 }
