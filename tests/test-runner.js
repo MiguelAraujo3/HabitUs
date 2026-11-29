@@ -21,13 +21,22 @@ registerHooks({
 });
 
 const { executarRegras } = await import('./unit/regras.test.js');
+const { executarHabito } = await import('./unit/habito.test.js');
 
 console.log('========================================');
 console.log('TESTES DE REGRAS: SEQUÊNCIA E PONTOS');
 console.log('========================================');
 console.log();
 
-const erros = await executarRegras();
+let erros = await executarRegras();
+
+console.log();
+console.log('========================================');
+console.log('TESTES DE REGRAS: HÁBITO (CAMPOS, CATEGORIAS E EDIÇÃO)');
+console.log('========================================');
+console.log();
+
+erros += await executarHabito();
 
 console.log();
 console.log('========================================');

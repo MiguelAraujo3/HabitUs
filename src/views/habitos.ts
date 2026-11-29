@@ -16,32 +16,47 @@ import {
   equivaleATodosOsDias,
   normalizarFrequencia,
   rotuloFrequencia,
-  trocarDiasDaSemana,
   validarFrequencia,
   validarTrocaDeDias,
 } from '../rules/frequencia';
+import {
+  ROTULOS_CATEGORIA,
+  TAMANHO_MAX_DESCRICAO,
+  TAMANHO_MAX_NOME,
+  chaveCategoria,
+  montarAlteracoesDeEdicao,
+  validarCampos,
+  type CampoComErro,
+  type DadosEdicao,
+} from '../rules/habito';
 import type { ConclusaoHabito, Frequencia, Habito, Sequencia } from '../types/habito';
 import { el, obterPorId, selecionar, svg } from '../utils/dom';
 
-const TAMANHO_MAX_NOME = 60;
-const TAMANHO_MAX_DESCRICAO = 200;
 const META_PADRAO = 3; // vezes por semana já selecionadas ao escolher "Vezes por semana"
 
-// Lista fixa de categorias (a ordem é a do select do formulário).
-// "cor" são classes do Tailwind (escritas por extenso para o Tailwind encontrá-las).
-const CATEGORIAS: Record<string, { rotulo: string; cor: string }> = {
-  saude: { rotulo: 'Saúde', cor: 'bg-red-100 text-red-800' },
-  esportes: { rotulo: 'Esportes e exercícios', cor: 'bg-lime-100 text-lime-900' },
-  estudos: { rotulo: 'Estudos', cor: 'bg-blue-100 text-blue-800' },
-  leitura: { rotulo: 'Leitura', cor: 'bg-purple-100 text-purple-800' },
-  alimentacao: { rotulo: 'Alimentação', cor: 'bg-red-100 text-red-800' },
-  sono: { rotulo: 'Sono', cor: 'bg-blue-100 text-blue-800' },
-  mental: { rotulo: 'Bem-estar mental', cor: 'bg-purple-100 text-purple-800' },
-  financas: { rotulo: 'Finanças', cor: 'bg-lime-100 text-lime-900' },
-  organizacao: { rotulo: 'Organização e produtividade', cor: 'bg-cyan-100 text-cyan-800' },
-  hobbies: { rotulo: 'Hobbies e criatividade', cor: 'bg-cyan-100 text-cyan-800' },
-  outros: { rotulo: 'Outros', cor: 'bg-gray-200 text-gray-700' },
+// Cores de cada categoria (classes do Tailwind escritas por extenso para o Tailwind encontrá-las).
+// As chaves e os rótulos vêm da lista fixa de rules/habito.ts; aqui só fica o visual.
+const CORES_CATEGORIA: Record<string, string> = {
+  saude: 'bg-red-100 text-red-800',
+  esportes: 'bg-lime-100 text-lime-900',
+  estudos: 'bg-blue-100 text-blue-800',
+  leitura: 'bg-purple-100 text-purple-800',
+  alimentacao: 'bg-red-100 text-red-800',
+  sono: 'bg-blue-100 text-blue-800',
+  mental: 'bg-purple-100 text-purple-800',
+  financas: 'bg-lime-100 text-lime-900',
+  organizacao: 'bg-cyan-100 text-cyan-800',
+  hobbies: 'bg-cyan-100 text-cyan-800',
+  outros: 'bg-gray-200 text-gray-700',
 };
+
+// Lista fixa de categorias (a ordem é a do select do formulário): rótulo + cor.
+const CATEGORIAS: Record<string, { rotulo: string; cor: string }> = Object.fromEntries(
+  Object.entries(ROTULOS_CATEGORIA).map(([chave, rotulo]) => [
+    chave,
+    { rotulo, cor: CORES_CATEGORIA[chave] ?? CORES_CATEGORIA.outros },
+  ])
+);
 
 // Classes do Tailwind reaproveitadas (strings fixas, sem dados do usuário)
 const CLASSE_CAMPO =
@@ -93,23 +108,11 @@ const CLASSE_BTN_ACAO_PERIGO =
 
 // ---------- Tipos locais ----------
 
-type CampoComErro = 'nome' | 'categoria' | 'descricao';
-type ErrosCampos = Partial<Record<CampoComErro, string>>;
-
 interface DadosNovoHabito {
   nome: string;
   categoria: string;
   descricao: string;
   frequencia: Frequencia;
-}
-
-// Na edição, só estes campos podem mudar. A frequência só muda nos hábitos de "dias da semana",
-// e só os dias (na mesma quantidade): "dias" são os dias novos.
-interface DadosEdicao {
-  nome?: string;
-  categoria?: string;
-  descricao: string;
-  dias?: number[];
 }
 
 // As janelas (dialog) ganham métodos próprios; Object.assign devolve o dialog já com eles
@@ -127,11 +130,6 @@ const $ = (id: string): HTMLElement => obterPorId(id);
 
 function hojeChave(): string {
   return paraChave(hoje());
-}
-
-// Categoria válida (um valor estranho gravado no storage cai em "outros")
-function chaveCategoria(categoria: unknown): string {
-  return typeof categoria === 'string' && Object.hasOwn(CATEGORIAS, categoria) ? categoria : 'outros';
 }
 
 let usuarioAtual: { id: string } | null = null; // preenchido em iniciar(), depois do login
@@ -180,32 +178,6 @@ function textoSequencia(seq: Sequencia): string {
 // Regra da edição: com recorde maior que zero, só a descrição pode mudar.
 function recordeDe(h: Habito): number {
   return sequenciaDe(h).maior;
-}
-
-// Valida nome, categoria e descrição. Devolve { campo: mensagem } (vazio = tudo certo).
-// A frequência é validada à parte, por validarFrequencia (src/rules/frequencia.ts).
-function validarCampos({
-  nome,
-  categoria,
-  descricao,
-}: {
-  nome: string;
-  categoria: string;
-  descricao: string;
-}): ErrosCampos {
-  const erros: ErrosCampos = {};
-  if (!nome) {
-    erros.nome = 'Informe o nome do hábito.';
-  } else if (nome.length > TAMANHO_MAX_NOME) {
-    erros.nome = `O nome deve ter até ${TAMANHO_MAX_NOME} caracteres.`;
-  }
-  if (!Object.hasOwn(CATEGORIAS, categoria)) {
-    erros.categoria = 'Escolha uma categoria.';
-  }
-  if (descricao.length > TAMANHO_MAX_DESCRICAO) {
-    erros.descricao = `A descrição deve ter até ${TAMANHO_MAX_DESCRICAO} caracteres.`;
-  }
-  return erros;
 }
 
 // Ids de hábitos com marcação em andamento (evita duplo clique criar duas conclusões)
@@ -260,8 +232,7 @@ async function buscarHabitoDoUsuario(id: string): Promise<Habito> {
 }
 
 // Edita nome, categoria, descrição e, nos hábitos de "dias da semana", os dias.
-// - Se o hábito já tem recorde, nome e categoria não mudam (só a descrição e os dias).
-// - Os dias só podem ser trocados por outros, na mesma quantidade, e a troca vale a partir de hoje.
+// Busca o hábito e o recorde salvos, aplica as regras de rules/habito.ts e grava.
 // A conferência usa os dados salvos, não o que a tela mostra, porque a janela pode estar
 // desatualizada ou ter sido adulterada.
 async function salvarEdicao(
@@ -273,22 +244,10 @@ async function salvarEdicao(
   const datas = conclusoesDoHabito.map((c) => c.data);
   const recorde = calcularSequencia(habito.frequencia, datas, hojeChave()).maior;
 
-  const alteracoes: Partial<Pick<Habito, 'nome' | 'categoria' | 'descricao' | 'frequencia'>> = {
-    descricao,
-  };
-  if (recorde === 0) {
-    alteracoes.nome = nome ?? habito.nome;
-    alteracoes.categoria = chaveCategoria(categoria ?? habito.categoria);
-  }
-
-  if (dias !== undefined) {
-    if (habito.frequencia.tipo !== 'dias-semana') {
-      throw new Error('Só os hábitos de "dias da semana" têm dias para trocar.');
-    }
-    const erroDias = validarTrocaDeDias(habito.frequencia, dias);
-    if (erroDias) throw new Error(erroDias);
-    alteracoes.frequencia = trocarDiasDaSemana(habito.frequencia, dias, hojeChave());
-  }
+  // As regras (o que pode mudar com ou sem recorde, troca de dias) ficam em rules/habito.ts
+  const resultado = montarAlteracoesDeEdicao(habito, recorde, { nome, categoria, descricao, dias }, hojeChave());
+  if ('erro' in resultado) throw new Error(resultado.erro);
+  const { alteracoes } = resultado;
 
   const atualizado: Habito | null = await repoHabitos.atualizar(id, alteracoes);
   if (!atualizado) throw new Error('Hábito não encontrado.');
@@ -296,21 +255,13 @@ async function salvarEdicao(
   renderizar();
 }
 
-// Exclusão real: remove o hábito e todas as conclusões dele
+// Exclusão real: remove o hábito e, junto, as conclusões dele (ON DELETE CASCADE no banco)
 async function excluirHabito(id: string): Promise<void> {
   await buscarHabitoDoUsuario(id);
   await repoHabitos.excluir(id);
   habitos = habitos.filter((h) => h.id !== id);
   conclusoes = conclusoes.filter((c) => c.idHabito !== id);
   renderizar();
-
-  // O hábito já foi removido. Se a limpeza das conclusões falhar, sobram conclusões
-  // órfãs, que carregar() ignora; por isso o erro só vai para o console.
-  try {
-    await repoConclusoes.excluirPorHabito(id);
-  } catch (erro) {
-    console.error('Hábito excluído, mas não foi possível limpar as conclusões:', erro);
-  }
 }
 
 // ---------- Renderização ----------
@@ -971,18 +922,6 @@ export async function iniciarPaginaHabitos(): Promise<void> {
     const aberto = toggle.getAttribute('aria-expanded') === 'true';
     toggle.setAttribute('aria-expanded', String(!aberto));
     $('lista-nao-hoje').hidden = aberto;
-  });
-
-  // Outra aba (ou o painel lateral de outra página) mexeu nos dados: recarrega e redesenha.
-  // O evento "storage" só dispara nas OUTRAS abas; key === null significa localStorage.clear().
-  window.addEventListener('storage', async (ev: StorageEvent) => {
-    if (ev.key !== null && ev.key !== 'habitos' && ev.key !== 'conclusoesHabito') return;
-    try {
-      await carregar();
-      renderizar();
-    } catch (erro) {
-      console.error('Não foi possível atualizar a lista:', erro);
-    }
   });
 
   // Se a aba ficar aberta até virar o dia, atualiza ao voltar a ela
