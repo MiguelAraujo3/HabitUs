@@ -12,7 +12,7 @@ export interface DadosNovoHabito {
   frequencia: Frequencia;
 }
 
-// Linha da tabela habitos (supabase/migrations/002_habitos.sql), com as colunas em snake_case.
+// Linha da tabela habitos (supabase/migrations/003_habitos.sql), com as colunas em snake_case.
 // A coluna criado_em só ordena a lista (ordem de criação) e não faz parte do Habito.
 interface HabitoLinha {
   id: string;

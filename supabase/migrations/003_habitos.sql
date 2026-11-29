@@ -1,4 +1,4 @@
--- Migração 002: Hábitos e conclusões de hábitos (US05)
+-- Migração 003: Hábitos e conclusões de hábitos (US05)
 -- Segue o padrão da 001: ids e datas em TEXT (datas no formato 'AAAA-MM-DD') e id_usuario em TEXT
 -- sem chave estrangeira, porque os usuários ainda não estão no banco (o login é local).
 -- As regras de validação do banco (CHECKs) espelham src/rules/frequencia.ts e src/rules/habito.ts.

@@ -111,16 +111,16 @@ function testarCategorias() {
   testar('chaveCategoria não aceita propriedade herdada ("toString")', chaveCategoria('toString') === 'outros');
 
   // O CHECK do banco precisa ter as mesmas chaves e os mesmos limites do código.
-  const sql = readFileSync(join(import.meta.dirname, '../../supabase/migrations/002_habitos.sql'), 'utf-8');
+  const sql = readFileSync(join(import.meta.dirname, '../../supabase/migrations/003_habitos.sql'), 'utf-8');
   const trecho = sql.match(/ck_habitos_categoria CHECK \(categoria IN \(([^)]*)\)/);
   const chavesNoSql = trecho ? [...trecho[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
   testar(
-    'as categorias do CHECK do SQL 002 são as mesmas de ROTULOS_CATEGORIA',
+    'as categorias do CHECK do SQL 003 são as mesmas de ROTULOS_CATEGORIA',
     chavesNoSql.slice().sort().join(',') === chaves.slice().sort().join(','),
     `SQL: ${chavesNoSql.join(',')}`
   );
-  testar('o limite do nome no SQL 002 é o mesmo do código', sql.includes(`char_length(nome) <= ${TAMANHO_MAX_NOME}`));
-  testar('o limite da descrição no SQL 002 é o mesmo do código', sql.includes(`char_length(descricao) <= ${TAMANHO_MAX_DESCRICAO}`));
+  testar('o limite do nome no SQL 003 é o mesmo do código', sql.includes(`char_length(nome) <= ${TAMANHO_MAX_NOME}`));
+  testar('o limite da descrição no SQL 003 é o mesmo do código', sql.includes(`char_length(descricao) <= ${TAMANHO_MAX_DESCRICAO}`));
 }
 
 // ---------- montarAlteracoesDeEdicao ----------

@@ -15,7 +15,7 @@ export interface ResultadoAlternarConclusao {
   conclusao: ConclusaoHabito;
 }
 
-// Linha da tabela conclusoes_habito (supabase/migrations/002_habitos.sql).
+// Linha da tabela conclusoes_habito (supabase/migrations/003_habitos.sql).
 // A tabela tem UNIQUE (id_habito, data): no máximo uma conclusão por hábito por dia.
 interface ConclusaoLinha {
   id: string;

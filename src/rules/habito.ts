@@ -10,7 +10,7 @@ export const CATEGORIA_PADRAO = 'outros';
 
 // Lista fixa de categorias: chave (o que é gravado no hábito) -> rótulo (o que aparece na tela).
 // A ordem é a do select do formulário. As mesmas chaves estão no CHECK da tabela habitos
-// (supabase/migrations/002_habitos.sql): ao criar uma categoria, atualize os dois lugares.
+// (supabase/migrations/003_habitos.sql): ao criar uma categoria, atualize os dois lugares.
 export const ROTULOS_CATEGORIA: Readonly<Record<string, string>> = {
   saude: 'Saúde',
   esportes: 'Esportes e exercícios',
