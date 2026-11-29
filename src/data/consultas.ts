@@ -1,6 +1,6 @@
 import type { ConclusaoHabito, Habito } from '../types/habito';
-import { buscarPorId, listar as listarHabitos } from './habitos';
-import { getCompletionsByHabit, listar as listarConclusoes } from './conclusoesHabito';
+import { buscarPorId, listarPorUsuario } from './habitos';
+import { getCompletionsByHabit, listarPorHabitos } from './conclusoesHabito';
 import { calcularSequencia, calcularDataRecorde } from '../rules/streak';
 import type { ErroComCodigo } from './users';
 
@@ -39,12 +39,11 @@ export async function getHabitStreak(habitId: string): Promise<SequenciaHabito> 
 
 // Hábitos ativos do usuário e as conclusões deles (usado pela página Hábitos e pelo painel lateral)
 export async function carregarHabitosDoUsuario(idUsuario: string): Promise<HabitosEConclusoesUsuario> {
-  const todos = await listarHabitos();
-  const habitos = todos.filter((h) => h.idUsuario === idUsuario && h.ativo !== false);
+  // O banco já devolve só os hábitos (e as conclusões) deste usuário, em vez de a tela baixar tudo e filtrar
+  const doUsuario = await listarPorUsuario(idUsuario);
+  const habitos = doUsuario.filter((h) => h.ativo !== false);
 
-  const ids = new Set(habitos.map((h) => h.id));
-  const todasConclusoes = await listarConclusoes();
-  const conclusoes = todasConclusoes.filter((c) => ids.has(c.idHabito));
+  const conclusoes = await listarPorHabitos(habitos.map((h) => h.id));
 
   return { habitos, conclusoes };
 }

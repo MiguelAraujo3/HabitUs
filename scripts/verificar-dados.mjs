@@ -167,11 +167,9 @@ console.log('--- Teste 13-18: Datas (sem process.env.TZ) ---');
 }
 
 // ========== STAGE 3: 11 REPOSITORIOS em laço ==========
-console.log('--- Teste 19-29: 11 Repositorios (CRUD em laço) ---');
+console.log('--- Teste 19-29: 9 Repositorios (CRUD em laço) ---');
 
 const repos = [
-  { nome: 'habitos', modulo: await import('../src/data/habitos.js'), criarDados: { idUsuario: 'u1', nome: 'H', categoria: 'Saude', frequencia: { tipo: 'diaria' } } },
-  { nome: 'conclusoesHabito', modulo: await import('../src/data/conclusoesHabito.js'), criarDados: { idHabito: 'h1', data: '2026-10-15' } },
   { nome: 'grupos', modulo: await import('../src/data/grupos.js'), criarDados: { nome: 'G', categoria: 'Saude', descricao: 'd', dataInicio: '2026-01-01', dataFim: '2026-12-31', idDono: 'u1', codigoConvite: 'X' } },
   { nome: 'atividades', modulo: await import('../src/data/atividades.js'), criarDados: { idGrupo: 'g1', nome: 'A', pontos: 5 } },
   { nome: 'membros', modulo: await import('../src/data/membros.js'), criarDados: { idGrupo: 'g1', idUsuario: 'u1', dataEntrada: '2026-01-10T09:00:00' } },
@@ -259,22 +257,18 @@ import('../src/data/seed.js').then(async ({ carregarDadosIniciais }) => {
   storageMock._data = {};
   await carregarDadosIniciais();
   const usuarios = lerLista('usuarios');
-  const habitos = lerLista('habitos');
   const grupos = lerLista('grupos');
   const atividades = lerLista('atividades');
   const membros = lerLista('membros');
-  const conclusoesHabito = lerLista('conclusoesHabito');
   const conclusoesGrupo = lerLista('conclusoesGrupo');
   const recordes = lerLista('recordes');
   const totais = lerLista('totais');
   const postagens = lerLista('postagens');
 
   testar('seed: usuarios criados (4)', usuarios.length === 4);
-  testar('seed: habitos criados (8)', habitos.length === 8);
   testar('seed: grupos criados (2)', grupos.length === 2);
   testar('seed: atividades criadas (6)', atividades.length === 6);
   testar('seed: membros criados (6)', membros.length === 6);
-  testar('seed: conclusoes de habito criadas (4)', conclusoesHabito.length === 4);
   testar('seed: conclusoes de grupo criadas (4)', conclusoesGrupo.length === 4);
   testar('seed: recordes e totais criados (4 cada)', recordes.length === 4 && totais.length === 4);
   testar('seed: postagens criadas (6)', postagens.length === 6);
@@ -323,23 +317,17 @@ import('../src/data/seed.js').then(async ({ carregarDadosIniciais }) => {
 
   const idsUsuarios = usuarios.map(u => u.id);
   const idsGrupos = grupos.map(g => g.id);
-  const idsHabitos = habitos.map(h => h.id);
   const idsAtividades = atividades.map(a => a.id);
-  testar('seed: habitos vinculados a usuarios existentes', habitos.every(h => idsUsuarios.includes(h.idUsuario)));
   testar('seed: donos dos grupos existem', grupos.every(g => idsUsuarios.includes(g.idDono)));
   testar('seed: atividades vinculadas a grupos existentes', atividades.every(a => idsGrupos.includes(a.idGrupo)));
   testar('seed: membros vinculados a grupos e usuarios existentes', membros.every(m =>
     idsGrupos.includes(m.idGrupo) && idsUsuarios.includes(m.idUsuario)
   ));
-  testar('seed: conclusoes de habito vinculadas a habitos existentes', conclusoesHabito.every(c => idsHabitos.includes(c.idHabito)));
   testar('seed: conclusoes de grupo possuem referencias validas', conclusoesGrupo.every(c =>
     idsGrupos.includes(c.idGrupo) && idsAtividades.includes(c.idAtividade) &&
     idsUsuarios.includes(c.idUsuario) && atividades.find(a => a.id === c.idAtividade)?.idGrupo === c.idGrupo
   ));
-  testar('seed: postagens vinculadas ao usuario dono do habito', postagens.every(p =>
-    idsUsuarios.includes(p.idUsuario) && idsHabitos.includes(p.idHabito) &&
-    habitos.find(h => h.id === p.idHabito)?.idUsuario === p.idUsuario
-  ));
+  testar('seed: postagens vinculadas a usuarios existentes', postagens.every(p => idsUsuarios.includes(p.idUsuario)));
   for (const [chave, registros] of [['recordes', recordes], ['totais', totais]]) {
     testar(`seed: ${chave} usam UUID do usuario como ID`, registros.every(r =>
       idsUsuarios.includes(r.idUsuario) && r.id === r.idUsuario
@@ -350,12 +338,6 @@ import('../src/data/seed.js').then(async ({ carregarDadosIniciais }) => {
   const bruno = usuarios.find(u => u.username === 'bruno_costa');
   const carla = usuarios.find(u => u.username === 'carla_dias');
   const daniel = usuarios.find(u => u.username === 'daniel_p');
-  testar('seed: preserva a distribuicao dos habitos entre usuarios',
-    habitos.find(h => h.id === 'h1')?.idUsuario === ana?.id &&
-    habitos.find(h => h.id === 'h3')?.idUsuario === bruno?.id &&
-    habitos.find(h => h.id === 'h5')?.idUsuario === carla?.id &&
-    habitos.find(h => h.id === 'h7')?.idUsuario === daniel?.id
-  );
   testar('seed: preserva os donos dos grupos',
     grupos.find(g => g.id === 'g1')?.idDono === ana?.id &&
     grupos.find(g => g.id === 'g2')?.idDono === bruno?.id
@@ -367,20 +349,14 @@ import('../src/data/seed.js').then(async ({ carregarDadosIniciais }) => {
     ranking[ana?.id] === 1 && ranking[carla?.id] === 2 && ranking[daniel?.id] === 3
   );
 
-  const categoriasEsperadas = {
-    h1: 'saude', h2: 'esportes', h3: 'leitura', h4: 'estudos',
-    h5: 'esportes', h6: 'mental', h7: 'financas', h8: 'sono',
-  };
-  testar('seed: categorias dos habitos compativeis com a interface', habitos.every(h => h.categoria === categoriasEsperadas[h.id]));
-
   // Compara tambem hashes e IDs: repetir o seed nao pode recriar as contas.
   const baseInicial = JSON.stringify(storageMock._data);
   await carregarDadosIniciais();
   testar('seed: segunda execucao preserva toda a base', JSON.stringify(storageMock._data) === baseInicial);
 
   const colecoes = [
-    'usuarios', 'habitos', 'grupos', 'atividades', 'membros',
-    'conclusoesHabito', 'conclusoesGrupo', 'recordes', 'totais',
+    'usuarios', 'grupos', 'atividades', 'membros',
+    'conclusoesGrupo', 'recordes', 'totais',
     'postagens', 'comentarios', 'curtidas',
   ];
   for (const chave of colecoes) {
@@ -400,7 +376,7 @@ import('../src/data/seed.js').then(async ({ carregarDadosIniciais }) => {
 
   for (const texto of ['{invalido', 'null', '{}', '42', '"texto"']) {
     storageMock._data = {};
-    storageMock.setItem('habitos', texto);
+    storageMock.setItem('grupos', texto);
     const antes = JSON.stringify(storageMock._data);
     await carregarDadosIniciais();
     testar(`seed: preserva colecao com formato invalido (${texto})`, JSON.stringify(storageMock._data) === antes);
@@ -410,7 +386,7 @@ import('../src/data/seed.js').then(async ({ carregarDadosIniciais }) => {
   for (const chave of colecoes) salvarLista(chave, []);
   await carregarDadosIniciais();
   testar('seed: aceita colecoes existentes quando todas estao vazias',
-    lerLista('usuarios').length === 4 && lerLista('habitos').length === 8 && lerLista('postagens').length === 6
+    lerLista('usuarios').length === 4 && lerLista('grupos').length === 2 && lerLista('postagens').length === 6
   );
 
   console.log();

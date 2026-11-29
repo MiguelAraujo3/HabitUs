@@ -1,4 +1,3 @@
-import type { Habito } from '../types/habito';
 import type { Postagem } from './postagens';
 import { salvarLista } from './storage';
 import { createUser, updateUser } from './index';
@@ -27,17 +26,6 @@ const USUARIOS_SEED: UsuarioSeed[] = [
   { id: 'u2', name: 'Bruno Costa', username: 'bruno_costa', email: 'bruno@email.com', password: 'abc123', profileDescription: 'Desenvolvedor front-end' },
   { id: 'u3', name: 'Carla Dias', username: 'carla_dias', email: 'carla@email.com', password: 'senha789', profileDescription: 'Professora de educacao fisica' },
   { id: 'u4', name: 'Daniel Pereira', username: 'daniel_p', email: 'daniel@email.com', password: 'senha000', profileDescription: 'Designer UX/UI' },
-];
-
-const HABITOS_SEED: Habito[] = [
-  { id: 'h1', idUsuario: 'u1', nome: 'Beber agua', categoria: 'saude', descricao: '2 litros por dia', frequencia: { tipo: 'diaria' }, dataCriacao: paraChave(hoje()), ativo: true },
-  { id: 'h2', idUsuario: 'u1', nome: 'Corrida matinal', categoria: 'esportes', descricao: '5 km manha', frequencia: { tipo: 'dias-semana', dias: [1, 3, 5] }, dataCriacao: paraChave(somarDias(hoje(), -7)), ativo: true },
-  { id: 'h3', idUsuario: 'u2', nome: 'Leitura', categoria: 'leitura', descricao: '30 min antes de dormir', frequencia: { tipo: 'vezes-semana', vezes: 4 }, dataCriacao: paraChave(somarDias(hoje(), -14)), ativo: true },
-  { id: 'h4', idUsuario: 'u2', nome: 'Estudar ingles', categoria: 'estudos', descricao: 'Duolingo diario', frequencia: { tipo: 'diaria' }, dataCriacao: paraChave(somarDias(hoje(), -20)), ativo: true },
-  { id: 'h5', idUsuario: 'u3', nome: 'Academia', categoria: 'esportes', descricao: 'Musculacao 3x semana', frequencia: { tipo: 'dias-semana', dias: [2, 4, 6] }, dataCriacao: paraChave(somarDias(hoje(), -10)), ativo: true },
-  { id: 'h6', idUsuario: 'u3', nome: 'Meditar', categoria: 'mental', descricao: '10 min de mindfulness', frequencia: { tipo: 'diaria' }, dataCriacao: paraChave(somarDias(hoje(), -5)), ativo: true },
-  { id: 'h7', idUsuario: 'u4', nome: 'Economizar', categoria: 'financas', descricao: 'Registrar gastos', frequencia: { tipo: 'vezes-semana', vezes: 5 }, dataCriacao: paraChave(somarDias(hoje(), -25)), ativo: true },
-  { id: 'h8', idUsuario: 'u4', nome: 'Dormir cedo', categoria: 'sono', descricao: 'Na cama as 22h30', frequencia: { tipo: 'diaria' }, dataCriacao: paraChave(somarDias(hoje(), -40)), ativo: true },
 ];
 
 const dataHoje = hoje();
@@ -94,13 +82,6 @@ const MEMBROS_SEED = [
   { id: 'm6', idGrupo: 'g2', idUsuario: 'u4', dataEntrada: '2026-09-03T16:45:00', bloqueado: true },
 ];
 
-const CONCLUSIONES_HABITO_SEED = [
-  { id: 'ch1', idHabito: 'h1', data: paraChave(somarDias(dataHoje, -1)) },
-  { id: 'ch2', idHabito: 'h1', data: paraChave(dataHoje) },
-  { id: 'ch3', idHabito: 'h3', data: paraChave(somarDias(dataHoje, -2)) },
-  { id: 'ch4', idHabito: 'h6', data: paraChave(somarDias(dataHoje, -1)) },
-];
-
 const CONCLUSIONES_GRUPO_SEED = [
   { id: 'cg1', idGrupo: 'g1', idAtividade: 'a1', idUsuario: 'u1', data: paraChave(somarDias(dataHoje, -2)), foto: 'foto1.jpg', texto: 'Otima corrida!' },
   { id: 'cg2', idGrupo: 'g1', idAtividade: 'a2', idUsuario: 'u2', data: paraChave(somarDias(dataHoje, -1)), foto: 'foto2.jpg', texto: 'Alongamento feito' },
@@ -132,8 +113,8 @@ const POSTAGENS_SEED: Postagem[] = [
 ];
 
 const COLECOES = [
-  'usuarios', 'habitos', 'grupos', 'atividades', 'membros',
-  'conclusoesHabito', 'conclusoesGrupo', 'recordes', 'totais',
+  'usuarios', 'grupos', 'atividades', 'membros',
+  'conclusoesGrupo', 'recordes', 'totais',
   'postagens', 'comentarios', 'curtidas',
 ];
 
@@ -196,11 +177,9 @@ export async function carregarDadosIniciais(): Promise<void> {
     id: registro.idUsuario,
   }));
 
-  salvarLista('habitos', vincularUsuarios(HABITOS_SEED, idsUsuarios));
   salvarLista('grupos', grupos);
   salvarLista('atividades', ATIVIDADES_SEED);
   salvarLista('membros', vincularUsuarios(MEMBROS_SEED, idsUsuarios));
-  salvarLista('conclusoesHabito', CONCLUSIONES_HABITO_SEED);
   salvarLista('conclusoesGrupo', vincularUsuarios(CONCLUSIONES_GRUPO_SEED, idsUsuarios));
   salvarLista('recordes', recordes);
   salvarLista('totais', totais);

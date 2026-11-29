@@ -184,14 +184,6 @@ export async function montarPainelHabitos(
   await carregar();
   renderizar();
 
-  // Outra aba (ou a página Hábitos) mexeu nos dados: recarrega e redesenha.
-  // O evento "storage" só dispara nas OUTRAS abas; key === null significa localStorage.clear().
-  window.addEventListener('storage', async (ev: StorageEvent) => {
-    if (ev.key !== null && ev.key !== 'habitos' && ev.key !== 'conclusoesHabito') return;
-    await carregar();
-    renderizar();
-  });
-
   // Se a aba ficar aberta até virar o dia, atualiza ao voltar a ela
   let diaRenderizado = hojeChave();
   document.addEventListener('visibilitychange', () => {
