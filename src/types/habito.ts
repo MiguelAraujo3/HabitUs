@@ -36,3 +36,11 @@ export interface PeriodoDias {
   ate: string;     // último dia (AAAA-MM-DD) em que estes dias valeram
   dias: number[];
 }
+
+// O que o formulário "Novo hábito" entrega (o dono do hábito é o usuário logado).
+export interface DadosFormularioHabito {
+  nome: string;
+  categoria: string;
+  descricao: string;
+  frequencia: Frequencia;
+}
