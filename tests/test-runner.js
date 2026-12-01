@@ -24,6 +24,7 @@ const { executarRegras } = await import('./unit/regras.test.js');
 const { executarHabito } = await import('./unit/habito.test.js');
 const { executarGrupo } = await import('./unit/grupo.test.js');
 const { executarServicosGrupos } = await import('./unit/servicos-grupos.test.js');
+const { executarSincronizacao } = await import('./unit/sincronizacao.test.js');
 
 console.log('========================================');
 console.log('TESTES DE REGRAS: SEQUÊNCIA E PONTOS');
@@ -55,6 +56,11 @@ console.log('========================================');
 console.log();
 
 erros += await executarServicosGrupos();
+console.log('TESTES: SINCRONIZAÇÃO ENTRE ABAS');
+console.log('========================================');
+console.log();
+
+erros += await executarSincronizacao();
 
 console.log();
 console.log('========================================');

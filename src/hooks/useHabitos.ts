@@ -1,7 +1,8 @@
 'use client';
 
-// Carrega os hábitos e as conclusões do usuário logado e expõe as ações da página Hábitos
-// (marcar/desmarcar hoje e criar). Os dados vêm da camada src/data/ e as regras de src/rules/.
+// Carrega os hábitos e as conclusões do usuário logado e expõe as ações da página Hábitos e do
+// painel lateral "Hábitos de hoje" (marcar/desmarcar hoje e criar). Os dados vêm da camada
+// src/data/ e as regras de src/rules/. Quando outra aba muda os dados, recarrega sozinho.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAutenticacao } from '../contexts/AuthContext';
 import { carregarHabitosDoUsuario } from '../data/consultas';
@@ -11,6 +12,7 @@ import { contarFeitos, ehDoDia } from '../rules/habitosDoDia';
 import { normalizarFrequencia, validarFrequencia } from '../rules/frequencia';
 import { chaveCategoria } from '../rules/habito';
 import { deChave, hoje, paraChave } from '../utils/datas';
+import { criarSincronizacaoDeHabitos, type SincronizacaoDeHabitos } from '../utils/sincronizacaoHabitos';
 import type { ConclusaoHabito, DadosFormularioHabito, Habito } from '../types/habito';
 
 export function useHabitos() {
@@ -20,12 +22,18 @@ export function useHabitos() {
   const [habitos, setHabitos] = useState<Habito[]>([]);
   const [conclusoes, setConclusoes] = useState<ConclusaoHabito[]>([]);
   const [carregandoDados, setCarregandoDados] = useState(true);
+  const [falhouAoCarregar, setFalhouAoCarregar] = useState(false);
 
   // Começa vazia e é preenchida no navegador: o servidor e o navegador podem estar em dias diferentes
   const [chaveHoje, setChaveHoje] = useState('');
 
   // Ids de hábitos com marcação em andamento (evita duplo clique criar duas conclusões)
   const emAndamento = useRef(new Set<string>());
+
+  // Aviso às outras abas (e delas para esta). Fica em ref porque é criado no useEffect.
+  const sincronizacao = useRef<SincronizacaoDeHabitos | null>(null);
+  // Numera as recargas: só a mais recente pode atualizar a tela (uma resposta antiga é descartada)
+  const versaoDaRecarga = useRef(0);
 
   useEffect(() => {
     setChaveHoje(paraChave(hoje()));
@@ -49,6 +57,7 @@ export function useHabitos() {
         if (cancelado) return;
         setHabitos(dados.habitos);
         setConclusoes(dados.conclusoes);
+        setFalhouAoCarregar(false);
       })
       .catch((erro: unknown) => {
         // Como antes: a página continua funcionando (vazia) e o erro aparece no console
@@ -56,6 +65,7 @@ export function useHabitos() {
         if (cancelado) return;
         setHabitos([]);
         setConclusoes([]);
+        setFalhouAoCarregar(true);
       })
       .finally(() => {
         if (!cancelado) setCarregandoDados(false);
@@ -65,6 +75,32 @@ export function useHabitos() {
       cancelado = true;
     };
   }, [idUsuario]);
+
+  // Busca os dados de novo (outra aba mexeu neles). Se falhar, mantém o que a tela já mostra.
+  const recarregar = useCallback(async (): Promise<void> => {
+    if (!idUsuario) return;
+    const versao = ++versaoDaRecarga.current;
+    try {
+      const dados = await carregarHabitosDoUsuario(idUsuario);
+      // Descarta a resposta se outra recarga começou depois, ou se uma marcação desta aba está
+      // em andamento (esta resposta poderia desfazer na tela o clique que acabou de ser feito).
+      if (versao !== versaoDaRecarga.current || emAndamento.current.size > 0) return;
+      setHabitos(dados.habitos);
+      setConclusoes(dados.conclusoes);
+    } catch (erro) {
+      console.error('Não foi possível atualizar os hábitos:', erro);
+    }
+  }, [idUsuario]);
+
+  // Sincronização entre abas: quando outra aba avisa que os dados mudaram, recarrega
+  useEffect(() => {
+    const canal = criarSincronizacaoDeHabitos(() => void recarregar());
+    sincronizacao.current = canal;
+    return () => {
+      canal.encerrar();
+      sincronizacao.current = null;
+    };
+  }, [recarregar]);
 
   // Hábitos de hoje x "Não é hoje", e quantos de hoje já foram feitos
   const { deHoje, foraHoje, feitos } = useMemo(() => {
@@ -91,6 +127,7 @@ export function useHabitos() {
         const semHoje = atuais.filter((c) => !(c.idHabito === idHabito && c.data === chave));
         return resultado.marcado ? [...semHoje, resultado.conclusao] : semHoje;
       });
+      sincronizacao.current?.avisar(); // as outras abas (painel, página Hábitos) recarregam
     } catch (erro) {
       console.error('Não foi possível salvar a alteração:', erro);
     } finally {
@@ -115,6 +152,7 @@ export function useHabitos() {
         frequencia: normalizarFrequencia(frequencia), // "todos os dias" escolhido de outro jeito vira diária
       });
       setHabitos((atuais) => [...atuais, habito]);
+      sincronizacao.current?.avisar();
       return habito;
     },
     [idUsuario]
@@ -122,6 +160,7 @@ export function useHabitos() {
 
   return {
     carregando: carregandoUsuario || (idUsuario !== null && carregandoDados),
+    falhouAoCarregar,
     chaveHoje,
     habitos,
     conclusoes,

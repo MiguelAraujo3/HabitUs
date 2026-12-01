@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { MenuPrincipal } from '../../components/MenuPrincipal';
 import { iniciarPaginaFeed } from '../../views/feed';
-import { iniciarPainelHabitos } from '../../views/painel-habitos';
+import { PainelHabitosDeHoje } from '../../components/habitos/PainelHabitosDeHoje';
 
 export default function PaginaFeed() {
   const iniciado = useRef(false);
@@ -12,7 +12,6 @@ export default function PaginaFeed() {
     if (iniciado.current) return;
     iniciado.current = true;
     iniciarPaginaFeed();
-    iniciarPainelHabitos();
   }, []);
 
   return (
@@ -54,7 +53,9 @@ export default function PaginaFeed() {
             </p>
           </div>
         </main>
-        <aside id="painel-habitos" className="sticky top-0 hidden w-72 shrink-0 self-start py-4 pr-4 lg:block" />
+        <aside className="sticky top-0 hidden w-72 shrink-0 self-start py-4 pr-4 lg:block">
+          <PainelHabitosDeHoje />
+        </aside>
       </div>
     </div>
   );
