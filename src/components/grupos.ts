@@ -9,6 +9,7 @@ import {
 } from './ui';
 import { formatarDia, type StatusPeriodo } from '../utils/periodo';
 import type { Grupo } from '../data/grupos';
+import { montarLinkConvite as montarLinkConvitePuro } from '../rules/codigoConvite';
 
 export interface PessoaComPontos {
   pontos: number;
@@ -160,16 +161,37 @@ export function criarCartaoGrupo({ grupo, status, quantidadeMembros, posicao }: 
 
 // Link de convite do grupo: convite.html?codigo=CÓDIGO (mesma pasta da página atual).
 export function montarLinkConvite(codigo: string): string {
-  const pasta = window.location.pathname.replace(/[^/]*$/, '');
-  return `${window.location.origin}${pasta}convite.html?codigo=${encodeURIComponent(codigo)}`;
+  const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+  return montarLinkConvitePuro(codigo, baseUrl);
 }
 
 async function copiarTexto(texto: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch {
+      // Fallback para execCommand logo abaixo.
+    }
+  }
+
+  if (typeof document === 'undefined') return false;
+
+  const area = document.createElement('textarea');
+  area.value = texto;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  area.style.pointerEvents = 'none';
+  document.body.appendChild(area);
+
   try {
-    await navigator.clipboard.writeText(texto);
-    return true;
-  } catch (erro) {
+    area.select();
+    return document.execCommand('copy');
+  } catch {
     return false;
+  } finally {
+    area.remove();
   }
 }
 

@@ -5,6 +5,7 @@ import {
   REGEX_CODIGO,
   extrairCodigo,
   gerarCodigoConvite,
+  montarLinkConvite,
 } from '../../src/rules/codigoConvite.js';
 
 let erros = 0;
@@ -135,6 +136,33 @@ export async function executarGrupo(): Promise<number> {
       extrairCodigo('CURTO') === null &&
       extrairCodigo('https://habitus.app/entrar?codigo=INVALIDO') === null &&
       extrairCodigo('') === null,
+  );
+
+  // --- Montagem do link de convite ---
+  testar(
+    'montarLinkConvite gera o mesmo link para base com e sem barra final',
+    montarLinkConvite('AB23CD45', 'https://x.com/app') ===
+      'https://x.com/app/convite.html?codigo=AB23CD45' &&
+      montarLinkConvite('AB23CD45', 'https://x.com/app/') ===
+        'https://x.com/app/convite.html?codigo=AB23CD45',
+  );
+  testar(
+    'montarLinkConvite codifica código com caracteres especiais',
+    montarLinkConvite('a b&c=1', 'https://x.com/app/') ===
+      'https://x.com/app/convite.html?codigo=a%20b%26c%3D1',
+  );
+
+  let roundTripOk = true;
+  for (let i = 0; i < 200; i++) {
+    const gerado = gerarCodigoConvite();
+    if (extrairCodigo(montarLinkConvite(gerado, 'https://x.com/app/')) !== gerado) {
+      roundTripOk = false;
+      break;
+    }
+  }
+  testar(
+    'round-trip: extrairCodigo(montarLinkConvite(c, base)) === c para 200 códigos',
+    roundTripOk,
   );
 
   return erros;

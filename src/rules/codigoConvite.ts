@@ -32,3 +32,8 @@ export function extrairCodigo(entrada: string): string | null {
   const normalizado = candidato.trim().toUpperCase();
   return REGEX_CODIGO.test(normalizado) ? normalizado : null;
 }
+
+export function montarLinkConvite(codigo: string, baseUrl: string): string {
+  const base = `${baseUrl.replace(/\/+$/, '')}/`;
+  return `${base}convite.html?codigo=${encodeURIComponent(codigo)}`;
+}
