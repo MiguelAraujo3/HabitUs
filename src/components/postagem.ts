@@ -3,7 +3,7 @@ import { criarElemento } from './ui';
 import { icone } from './icones';
 import { alternarCurtida } from '../data/curtidas';
 import { criar as criarComentario, type Comentario } from '../data/comentarios';
-import type { Postagem } from '../data/postagens';
+import { atualizar as atualizarPostagem, type Postagem } from '../data/postagens';
 
 export interface AutorPostagem {
   id?: string;
@@ -94,7 +94,7 @@ export function criarCartaoPostagem(postagem: PostagemComDetalhes): HTMLLIElemen
     'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-800',
     obterIniciais(postagem.autor)
   );
-  const quem = criarElemento('div', 'flex flex-col');
+  const quem = criarElemento('div', 'flex min-w-0 flex-1 flex-col');
   const nomeAutor = postagem.autor?.name ?? 'Usuário';
   const usernameAutor = postagem.autor?.username ?? 'usuario';
   quem.appendChild(criarElemento('span', 'text-sm font-semibold', nomeAutor));
@@ -107,6 +107,107 @@ export function criarCartaoPostagem(postagem: PostagemComDetalhes): HTMLLIElemen
   );
   cabecalho.appendChild(avatar);
   cabecalho.appendChild(quem);
+
+  const idUsuarioLogado = postagem.idUsuarioAtual ?? postagem.usuarioAtual?.id;
+  const ehAutor = Boolean(idUsuarioLogado && postagem.idUsuario === idUsuarioLogado);
+  let textoAtual = postagem.texto;
+
+  const paragrafoTexto = criarElemento('p', 'text-sm whitespace-pre-wrap break-words', textoAtual);
+  const formEdicao = criarElemento('form', 'flex flex-col gap-2');
+  formEdicao.hidden = true;
+
+  const textareaEdicao = criarElemento(
+    'textarea',
+    'w-full resize-y rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none'
+  );
+  textareaEdicao.rows = 3;
+  textareaEdicao.setAttribute('aria-label', 'Editar texto da postagem');
+
+  const erroEdicao = criarElemento('p', 'text-xs text-red-700');
+  erroEdicao.hidden = true;
+
+  const botoesEdicao = criarElemento('div', 'flex items-center justify-end gap-2');
+  const botaoCancelarEdicao = criarElemento(
+    'button',
+    'cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-100',
+    'Cancelar'
+  );
+  botaoCancelarEdicao.type = 'button';
+
+  const botaoSalvarEdicao = criarElemento(
+    'button',
+    'cursor-pointer rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50',
+    'Salvar'
+  );
+  botaoSalvarEdicao.type = 'submit';
+
+  botoesEdicao.append(botaoCancelarEdicao, botaoSalvarEdicao);
+  formEdicao.append(textareaEdicao, erroEdicao, botoesEdicao);
+
+  let botaoEditar: HTMLButtonElement | null = null;
+
+  function abrirEdicao(): void {
+    textareaEdicao.value = textoAtual;
+    erroEdicao.hidden = true;
+    paragrafoTexto.hidden = true;
+    formEdicao.hidden = false;
+    if (botaoEditar) botaoEditar.hidden = true;
+    textareaEdicao.focus();
+  }
+
+  function fecharEdicao(): void {
+    erroEdicao.hidden = true;
+    formEdicao.hidden = true;
+    paragrafoTexto.hidden = false;
+    if (botaoEditar) botaoEditar.hidden = false;
+  }
+
+  if (ehAutor) {
+    botaoEditar = criarElemento(
+      'button',
+      'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-blue-600'
+    );
+    botaoEditar.type = 'button';
+    botaoEditar.setAttribute('aria-label', 'Editar postagem');
+    botaoEditar.append(icone('Pencil', { tamanho: 14 }), criarElemento('span', '', 'Editar'));
+    botaoEditar.addEventListener('click', abrirEdicao);
+    cabecalho.appendChild(botaoEditar);
+
+    textareaEdicao.addEventListener('input', () => {
+      erroEdicao.hidden = true;
+    });
+
+    botaoCancelarEdicao.addEventListener('click', fecharEdicao);
+
+    formEdicao.addEventListener('submit', async (evento: SubmitEvent) => {
+      evento.preventDefault();
+      erroEdicao.hidden = true;
+      const novoTexto = textareaEdicao.value.trim();
+
+      if (!novoTexto) {
+        erroEdicao.textContent = 'O texto da postagem não pode estar vazio.';
+        erroEdicao.hidden = false;
+        return;
+      }
+
+      botaoSalvarEdicao.disabled = true;
+      botaoCancelarEdicao.disabled = true;
+      try {
+        const atualizada = await atualizarPostagem(postagem.id, { texto: novoTexto });
+        textoAtual = atualizada?.texto ?? novoTexto;
+        paragrafoTexto.textContent = textoAtual;
+        fecharEdicao();
+      } catch (erro) {
+        erroEdicao.textContent =
+          erro instanceof Error ? erro.message : 'Não foi possível salvar a edição.';
+        erroEdicao.hidden = false;
+      } finally {
+        botaoSalvarEdicao.disabled = false;
+        botaoCancelarEdicao.disabled = false;
+      }
+    });
+  }
+
   item.appendChild(cabecalho);
 
   const linhaHabito = criarElemento('div', 'flex items-center gap-2 text-xs');
@@ -124,7 +225,10 @@ export function criarCartaoPostagem(postagem: PostagemComDetalhes): HTMLLIElemen
   }
   item.appendChild(linhaHabito);
 
-  item.appendChild(criarElemento('p', 'text-sm', postagem.texto));
+  item.appendChild(paragrafoTexto);
+  if (ehAutor) {
+    item.appendChild(formEdicao);
+  }
 
   if (postagem.imagem) {
     const imagem = criarElemento('img', 'max-h-96 w-full rounded-lg object-cover');
