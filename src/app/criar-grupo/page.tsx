@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { MenuPrincipal } from '../../components/MenuPrincipal';
 import { iniciarPaginaCriarGrupo } from '../../views/criar-grupo';
-import { iniciarPainelHabitos } from '../../views/painel-habitos';
+import { PainelHabitosDeHoje } from '../../components/habitos/PainelHabitosDeHoje';
 import { FormularioCriarGrupo } from '../../components/grupos/FormularioCriarGrupo';
 
 export default function PaginaCriarGrupo() {
@@ -12,7 +12,6 @@ export default function PaginaCriarGrupo() {
     if (iniciado.current) return;
     iniciado.current = true;
     iniciarPaginaCriarGrupo();
-    iniciarPainelHabitos();
   }, []);
 
   return (
@@ -24,7 +23,9 @@ export default function PaginaCriarGrupo() {
             <div id="cabecalho" />
             <FormularioCriarGrupo />
           </div>
-          <aside id="painel-habitos" className="hidden w-72 shrink-0 self-start pt-6 lg:sticky lg:top-0 lg:block" />
+          <aside className="hidden w-72 shrink-0 self-start pt-6 lg:sticky lg:top-0 lg:block">
+            <PainelHabitosDeHoje />
+          </aside>
         </div>
       </main>
     </div>

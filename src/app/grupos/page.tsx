@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { MenuPrincipal } from '../../components/MenuPrincipal';
 import { iniciarPaginaGrupos } from '../../views/grupos';
-import { iniciarPainelHabitos } from '../../views/painel-habitos';
+import { PainelHabitosDeHoje } from '../../components/habitos/PainelHabitosDeHoje';
 
 export default function PaginaGrupos() {
   const iniciado = useRef(false);
@@ -11,7 +11,6 @@ export default function PaginaGrupos() {
     if (iniciado.current) return;
     iniciado.current = true;
     iniciarPaginaGrupos();
-    iniciarPainelHabitos();
   }, []);
 
   return (
@@ -20,7 +19,9 @@ export default function PaginaGrupos() {
       <main id="app" className="no-scrollbar min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[1060px] justify-center gap-8 px-4 md:px-6 lg:px-8">
           <div id="conteudo" className="min-w-0 max-w-[680px] flex-1 pb-28 md:pb-16" />
-          <aside id="painel-habitos" className="hidden w-72 shrink-0 self-start pt-6 lg:sticky lg:top-0 lg:block" />
+          <aside className="hidden w-72 shrink-0 self-start pt-6 lg:sticky lg:top-0 lg:block">
+            <PainelHabitosDeHoje />
+          </aside>
         </div>
       </main>
     </div>
