@@ -136,7 +136,16 @@ export async function atualizar(
   id: string,
   dados: Partial<Omit<Postagem, 'id'>>
 ): Promise<Postagem | null> {
-  const linhaAtualizacao = dadosParaLinhaAtualizacao(dados);
+  const dadosTratados: Partial<Omit<Postagem, 'id'>> = { ...dados };
+  if (dadosTratados.texto !== undefined) {
+    const textoLimpo = dadosTratados.texto.trim();
+    if (!textoLimpo) {
+      throw new Error('O texto da postagem não pode estar vazio.');
+    }
+    dadosTratados.texto = textoLimpo;
+  }
+
+  const linhaAtualizacao = dadosParaLinhaAtualizacao(dadosTratados);
   const { data, error } = await supabase
     .from('postagens')
     .update(linhaAtualizacao)
