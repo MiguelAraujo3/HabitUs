@@ -45,7 +45,7 @@ function ehPaginaAtual(item: ItemMenu, caminho: string): boolean {
 }
 
 export function MenuPrincipal() {
-  const caminho = usePathname();
+  const caminho = usePathname() ?? '';
   const { usuario } = useAutenticacao();
 
   return (
