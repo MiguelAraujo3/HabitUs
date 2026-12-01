@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { MenuPrincipal } from '../../components/MenuPrincipal';
 import { iniciarPaginaFeed } from '../../views/feed';
 import { iniciarPainelHabitos } from '../../views/painel-habitos';
 
@@ -16,7 +17,7 @@ export default function PaginaFeed() {
 
   return (
     <div className="flex h-screen flex-row overflow-hidden bg-brand-ice font-sans">
-      <div id="menu" />
+      <MenuPrincipal />
       <div className="flex min-w-0 flex-1 overflow-y-auto">
         <main id="app" className="min-w-0 flex-1 p-4">
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">

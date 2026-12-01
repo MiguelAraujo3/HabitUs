@@ -1,4 +1,3 @@
-import { criarNavbar } from '../components/navbar';
 import { exigirLogin } from '../components/auth';
 import {
   criarElemento, criarTituloGrande, criarLinkAcao, criarBotaoAcao, criarVazio, CLASSE_INPUT,
@@ -26,11 +25,6 @@ export async function iniciarPaginaGrupos(): Promise<void> {
   const autorizado = await exigirLogin();
 
 if (autorizado) {
-  const menu = await criarNavbar();
-  if (menu) {
-    document.querySelector('#menu')!.appendChild(menu);
-  }
-
   // PROVISÓRIO: grupos de exemplo até a S1-35 ligar a página ao LocalStorage.
   // Datas relativas a hoje, para o status continuar correto.
   function diaRelativo(dias: number): string {

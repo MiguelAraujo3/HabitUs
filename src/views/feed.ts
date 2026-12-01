@@ -1,4 +1,3 @@
-import { criarNavbar } from '../components/navbar';
 import { exigirLogin } from '../components/auth';
 import { getUserById, obterUsuarioAtual, getHabitsByUser } from '../data/index';
 import * as repoPostagens from '../data/postagens';
@@ -209,11 +208,6 @@ export async function iniciarPaginaFeed(): Promise<void> {
   const autorizado = await exigirLogin();
 
   if (autorizado) {
-    const menu = await criarNavbar();
-    if (menu) {
-      document.querySelector('#menu')!.appendChild(menu);
-    }
-
     const postagens = await carregarPostagens();
     mostrarPostagens(postagens);
     (document.querySelector('#btn-nova-postagem') as HTMLButtonElement).onclick = abrirTelaPostagem;

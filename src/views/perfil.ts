@@ -1,4 +1,3 @@
-import { criarNavbar } from '../components/navbar';
 import { exigirLogin } from '../components/auth';
 import {
   obterUsuarioAtual,
@@ -42,11 +41,6 @@ if (autorizado) {
 
     habitosComSequencia.push({ ...habito, sequencia });
   }
-  const menu = await criarNavbar();
-  if (menu) {
-    document.querySelector('#menu')!.appendChild(menu);
-  }
-
   const parametros = new URLSearchParams(window.location.search);
   const usuario = parametros.get('usuario');
 

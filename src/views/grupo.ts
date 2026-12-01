@@ -1,4 +1,3 @@
-import { criarNavbar } from '../components/navbar';
 import { exigirLogin } from '../components/auth';
 import {
   criarElemento, juntar, criarCabecalhoPagina, criarChipCategoria, criarSeloStatus, criarAviso,
@@ -41,11 +40,6 @@ export async function iniciarPaginaGrupo(): Promise<void> {
   const autorizado = await exigirLogin();
 
 if (autorizado) {
-  const menu = await criarNavbar();
-  if (menu) {
-    document.querySelector('#menu')!.appendChild(menu);
-  }
-
   // ---------------------------------------------------------------------------
   // PROVISÓRIO: dados de exemplo até a S1-40 ler o grupo (?id=) no LocalStorage.
   // Para ver cada situação: ?status=andamento|nao-iniciado|encerrado e ?dono=0 (não sou dono).

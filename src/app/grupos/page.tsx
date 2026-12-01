@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { MenuPrincipal } from '../../components/MenuPrincipal';
 import { iniciarPaginaGrupos } from '../../views/grupos';
 import { iniciarPainelHabitos } from '../../views/painel-habitos';
 
@@ -15,7 +16,7 @@ export default function PaginaGrupos() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg font-sans">
-      <div id="menu" className="hidden shrink-0 md:block" />
+      <MenuPrincipal />
       <main id="app" className="no-scrollbar min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[1060px] justify-center gap-8 px-4 md:px-6 lg:px-8">
           <div id="conteudo" className="min-w-0 max-w-[680px] flex-1 pb-28 md:pb-16" />

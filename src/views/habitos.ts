@@ -1,4 +1,3 @@
-import { criarNavbar } from '../components/navbar';
 import { exigirLogin } from '../components/auth';
 import { obterUsuarioAtual } from '../data/index';
 import * as repoHabitos from '../data/habitos';
@@ -882,37 +881,12 @@ function abrirConfirmacao(habito: Habito): void {
 
 // ---------- Inicialização ----------
 
-// Em telas pequenas o menu vira uma faixa no topo (mesmo ajuste usado em perfil.js)
-function ajustarMenuMobile(menu: HTMLElement): void {
-  menu.classList.add(
-    'max-[700px]:w-full',
-    'max-[700px]:h-auto',
-    'max-[700px]:px-5',
-    'max-[700px]:py-4',
-    'max-[700px]:gap-4'
-  );
-  menu.querySelector('div')?.classList.add('max-[700px]:mb-0');
-  menu
-    .querySelector('nav')
-    ?.classList.add('max-[700px]:flex-row', 'max-[700px]:flex-wrap', 'max-[700px]:gap-4');
-}
-
 export async function iniciarPaginaHabitos(): Promise<void> {
   const autorizado = await exigirLogin();
   if (!autorizado) return;
 
   usuarioAtual = await obterUsuarioAtual();
   if (!usuarioAtual) return;
-
-  // Menu lateral (criarNavbar é async e devolve um elemento).
-  // Se o menu falhar, a página continua funcionando e o erro aparece no console.
-  try {
-    const menu = await criarNavbar();
-    if (menu) ajustarMenuMobile(menu);
-    if (menu) $('menu').appendChild(menu);
-  } catch (erro) {
-    console.error('Não foi possível montar o menu:', erro);
-  }
 
   $('btn-novo-habito').addEventListener('click', () => abrirFormulario());
   $('btn-novo-habito-vazio').addEventListener('click', () => abrirFormulario());
