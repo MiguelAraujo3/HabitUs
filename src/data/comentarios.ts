@@ -3,7 +3,8 @@ import { criarComentario } from './modelo';
 
 export interface Comentario {
   id: string;
-  idPostagem: string;
+  idPostagem: string | null;
+  idConclusaoGrupo: string | null;
   idUsuario: string;
   texto: string;
   dataHora: string;
@@ -11,7 +12,8 @@ export interface Comentario {
 
 export interface DadosNovoComentario {
   id?: string;
-  idPostagem: string;
+  idPostagem?: string | null;
+  idConclusaoGrupo?: string | null;
   idUsuario: string;
   texto: string;
   dataHora?: string;
@@ -19,14 +21,16 @@ export interface DadosNovoComentario {
 
 interface ComentarioLinha {
   id: string;
-  id_postagem: string;
+  id_postagem: string | null;
+  id_conclusao_grupo: string | null;
   id_usuario: string;
   texto: string;
   data_hora: string;
 }
 
 interface ComentarioLinhaAtualizacao {
-  id_postagem?: string;
+  id_postagem?: string | null;
+  id_conclusao_grupo?: string | null;
   id_usuario?: string;
   texto?: string;
   data_hora?: string;
@@ -35,7 +39,8 @@ interface ComentarioLinhaAtualizacao {
 function linhaParaComentario(linha: ComentarioLinha): Comentario {
   return {
     id: linha.id,
-    idPostagem: linha.id_postagem,
+    idPostagem: linha.id_postagem ?? null,
+    idConclusaoGrupo: linha.id_conclusao_grupo ?? null,
     idUsuario: linha.id_usuario,
     texto: linha.texto,
     dataHora: linha.data_hora,
@@ -46,6 +51,7 @@ function comentarioParaLinha(comentario: Comentario): ComentarioLinha {
   return {
     id: comentario.id,
     id_postagem: comentario.idPostagem,
+    id_conclusao_grupo: comentario.idConclusaoGrupo,
     id_usuario: comentario.idUsuario,
     texto: comentario.texto,
     data_hora: comentario.dataHora,
@@ -57,6 +63,7 @@ function dadosParaLinhaAtualizacao(
 ): ComentarioLinhaAtualizacao {
   const linha: ComentarioLinhaAtualizacao = {};
   if (dados.idPostagem !== undefined) linha.id_postagem = dados.idPostagem;
+  if (dados.idConclusaoGrupo !== undefined) linha.id_conclusao_grupo = dados.idConclusaoGrupo;
   if (dados.idUsuario !== undefined) linha.id_usuario = dados.idUsuario;
   if (dados.texto !== undefined) linha.texto = dados.texto;
   if (dados.dataHora !== undefined) linha.data_hora = dados.dataHora;
@@ -105,6 +112,21 @@ export async function listarPorPostagem(idPostagem: string): Promise<Comentario[
     .from('comentarios')
     .select('*')
     .eq('id_postagem', idPostagem)
+    .order('data_hora', { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const linhas = (data ?? []) as ComentarioLinha[];
+  return linhas.map(linhaParaComentario);
+}
+
+export async function listarPorConclusaoGrupo(idConclusaoGrupo: string): Promise<Comentario[]> {
+  const { data, error } = await supabase
+    .from('comentarios')
+    .select('*')
+    .eq('id_conclusao_grupo', idConclusaoGrupo)
     .order('data_hora', { ascending: true });
 
   if (error) {

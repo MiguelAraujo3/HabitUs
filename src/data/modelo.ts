@@ -50,7 +50,8 @@ export interface PostagemModelo {
 
 export interface ComentarioModelo {
   id: string;
-  idPostagem: string;
+  idPostagem: string | null;
+  idConclusaoGrupo: string | null;
   idUsuario: string;
   texto: string;
   dataHora: string;
@@ -58,7 +59,8 @@ export interface ComentarioModelo {
 
 export interface CurtidaModelo {
   id: string;
-  idPostagem: string;
+  idPostagem: string | null;
+  idConclusaoGrupo: string | null;
   idUsuario: string;
 }
 
@@ -268,12 +270,14 @@ export function criarPostagem({
 // Factory: Comentario
 export function criarComentario({
   idPostagem,
+  idConclusaoGrupo,
   idUsuario,
   texto,
   dataHora,
   id: _id,
 }: {
-  idPostagem: string;
+  idPostagem?: string | null;
+  idConclusaoGrupo?: string | null;
   idUsuario: string;
   texto: string;
   dataHora?: string;
@@ -282,7 +286,8 @@ export function criarComentario({
   const id = _id ?? crypto.randomUUID();
   return {
     id,
-    idPostagem,
+    idPostagem: idPostagem ?? null,
+    idConclusaoGrupo: idConclusaoGrupo ?? null,
     idUsuario,
     texto,
     dataHora: dataHora || new Date().toISOString(),
@@ -292,17 +297,20 @@ export function criarComentario({
 // Factory: Curtida
 export function criarCurtida({
   idPostagem,
+  idConclusaoGrupo,
   idUsuario,
   id: _id,
 }: {
-  idPostagem: string;
+  idPostagem?: string | null;
+  idConclusaoGrupo?: string | null;
   idUsuario: string;
   id?: string;
 }): CurtidaModelo {
   const id = _id ?? crypto.randomUUID();
   return {
     id,
-    idPostagem,
+    idPostagem: idPostagem ?? null,
+    idConclusaoGrupo: idConclusaoGrupo ?? null,
     idUsuario,
   };
 }
