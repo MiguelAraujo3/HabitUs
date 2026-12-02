@@ -1,6 +1,7 @@
 // Testes do schema de grupo (src/schemas/grupo.ts) e do código de convite (src/rules/codigoConvite.ts).
 
 import { schemaNovoGrupo, type NovoGrupo } from '../../src/schemas/grupo.js';
+import { calcularPosicoes } from '../../src/rules/ranking.js';
 import {
   REGEX_CODIGO,
   extrairCodigo,
@@ -164,6 +165,25 @@ export async function executarGrupo(): Promise<number> {
     'round-trip: extrairCodigo(montarLinkConvite(c, base)) === c para 200 códigos',
     roundTripOk,
   );
+
+  // --- Ranking (src/rules/ranking.ts, reusado por components e pela camada de dados) ---
+  {
+    const pessoas = [
+      { nome: 'A', pontos: 10 },
+      { nome: 'B', pontos: 18 },
+      { nome: 'C', pontos: 18 },
+      { nome: 'D', pontos: 7 },
+    ];
+    const ordenadas = calcularPosicoes(pessoas);
+    // ordena por pontos desc; empate na mesma posição, sem pular (1,1,2...); não muta a entrada
+    testar(
+      'calcularPosicoes ordena, empata sem pular e não muta a entrada',
+      ordenadas.map((p) => p.nome).join('') === 'BCAD' &&
+        ordenadas[0].posicao === 1 && ordenadas[1].posicao === 1 &&
+        ordenadas[2].posicao === 2 && ordenadas[3].posicao === 3 &&
+        pessoas.map((p) => p.nome).join('') === 'ABCD',
+    );
+  }
 
   return erros;
 }
