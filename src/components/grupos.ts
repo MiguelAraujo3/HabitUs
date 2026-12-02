@@ -10,6 +10,8 @@ import {
 import { formatarDia, type StatusPeriodo } from '../utils/periodo';
 import type { Grupo } from '../data/grupos';
 import { montarLinkConvite as montarLinkConvitePuro } from '../rules/codigoConvite';
+import { alternarCurtidaConclusaoGrupo } from '../data/curtidas';
+import { criar as criarComentario } from '../data/comentarios';
 
 export interface PessoaComPontos {
   pontos: number;
@@ -50,7 +52,16 @@ export interface OpcoesLinhaMembro {
   aoRemover?: () => void;
 }
 
+export interface ComentarioConclusaoGrupo {
+  id: string;
+  nome: string;
+  usuario: string;
+  texto: string;
+  dataHora: string;
+}
+
 export interface DadosPostagemGrupo {
+  id?: string;
   nome: string;
   usuario: string;
   voce?: boolean;
@@ -61,7 +72,12 @@ export interface DadosPostagemGrupo {
   texto: string;
   foto?: string;
   curtidas?: number;
+  curtiu?: boolean;
   comentarios?: number;
+  listaComentarios?: ComentarioConclusaoGrupo[];
+  idUsuarioAtual?: string;
+  usuarioAtual?: { id: string; name: string; username: string } | null;
+  persistirNoBanco?: boolean;
 }
 
 export interface OpcoesCartaoPostagemGrupo {
@@ -319,25 +335,68 @@ export function criarCartaoPostagem(
     cartao.appendChild(foto);
   }
 
-  // Curtir e comentar: só a aparência por enquanto (feed e comentários são outras tarefas).
+  function formatarTempoComentario(dataHora: string): string {
+    const segundos = Math.floor((Date.now() - new Date(dataHora).getTime()) / 1000);
+    const minutos = Math.floor(segundos / 60);
+    const horas = Math.floor(minutos / 60);
+    const dias = Math.floor(horas / 24);
+    if (minutos < 1) return 'agora';
+    if (minutos < 60) return `há ${minutos} min`;
+    if (horas < 24) return `há ${horas} h`;
+    if (dias === 1) return 'ontem';
+    if (dias < 7) return `há ${dias} dias`;
+    return new Date(dataHora).toLocaleDateString('pt-BR');
+  }
+
+  function criarItemComentarioGrupo(comentario: ComentarioConclusaoGrupo): HTMLLIElement {
+    const item = criarElemento('li', 'flex items-start gap-2.5 rounded-[12px] bg-surface-2 px-3 py-2.5');
+    item.appendChild(criarAvatarIniciais(comentario.nome, 28));
+    const corpo = criarElemento('div', 'min-w-0 flex-1 leading-snug');
+    const topoComentario = criarElemento('div', 'flex flex-wrap items-baseline gap-1.5');
+    topoComentario.appendChild(criarElemento('span', 'text-[13px] font-semibold text-ink', comentario.nome));
+    topoComentario.appendChild(
+      criarElemento('span', 'text-[12px] text-ink-2', `@${comentario.usuario} · ${formatarTempoComentario(comentario.dataHora)}`)
+    );
+    corpo.appendChild(topoComentario);
+    corpo.appendChild(criarElemento('p', 'mt-0.5 text-[14px] text-ink break-words', comentario.texto));
+    item.appendChild(corpo);
+    return item;
+  }
+
+  const devePersistir = Boolean(post.id && post.idUsuarioAtual && post.persistirNoBanco !== false);
   const barra = criarElemento('div', 'flex items-center gap-1 p-2');
   let curtidas = post.curtidas ?? 0;
-  let curtiu = false;
+  let curtiu = Boolean(post.curtiu);
   const curtir = criarElemento('button', 'press flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[15px] font-medium hover:bg-surface-2 text-ink-2');
   curtir.type = 'button';
-  curtir.setAttribute('aria-pressed', 'false');
+  curtir.setAttribute('aria-pressed', String(curtiu));
   const contagem = criarElemento('span', 'tnum', String(curtidas));
   function desenharCurtir(): void {
     curtir.replaceChildren();
     curtir.classList.toggle('text-coral-ink', curtiu);
     curtir.classList.toggle('text-ink-2', !curtiu);
     curtir.setAttribute('aria-pressed', String(curtiu));
+    curtir.setAttribute('aria-label', curtiu ? 'Descurtir conclusão' : 'Curtir conclusão');
     contagem.textContent = String(curtidas);
     curtir.appendChild(icone('Heart', { tamanho: 20, preencher: curtiu }));
     curtir.appendChild(contagem);
     curtir.appendChild(criarElemento('span', '', 'Curtir'));
   }
-  curtir.addEventListener('click', () => {
+  curtir.addEventListener('click', async () => {
+    if (devePersistir && post.id && post.idUsuarioAtual) {
+      curtir.disabled = true;
+      try {
+        const resultado = await alternarCurtidaConclusaoGrupo(post.id, post.idUsuarioAtual);
+        curtiu = resultado.curtiu;
+        curtidas = resultado.total;
+        desenharCurtir();
+      } catch (erro) {
+        mostrarToast(erro instanceof Error ? erro.message : 'Não foi possível atualizar a curtida.');
+      } finally {
+        curtir.disabled = false;
+      }
+      return;
+    }
     curtiu = !curtiu;
     curtidas += curtiu ? 1 : -1;
     desenharCurtir();
@@ -345,13 +404,114 @@ export function criarCartaoPostagem(
   desenharCurtir();
   barra.appendChild(curtir);
 
+  const listaComentarios: ComentarioConclusaoGrupo[] = [...(post.listaComentarios ?? [])];
+  let totalComentarios = post.listaComentarios ? listaComentarios.length : (post.comentarios ?? 0);
+  let comentariosAbertos = false;
+
   const comentar = criarElemento('button', 'press flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[15px] font-medium text-ink-2 hover:bg-surface-2');
   comentar.type = 'button';
-  comentar.appendChild(icone('MessageCircle', { tamanho: 20 }));
-  comentar.appendChild(criarElemento('span', 'tnum', String(post.comentarios ?? 0)));
-  comentar.appendChild(document.createTextNode('Comentar'));
+  function desenharComentar(): void {
+    comentar.replaceChildren();
+    comentar.classList.toggle('text-action', comentariosAbertos);
+    comentar.classList.toggle('text-ink-2', !comentariosAbertos);
+    comentar.setAttribute('aria-expanded', String(comentariosAbertos));
+    comentar.appendChild(icone('MessageCircle', { tamanho: 20 }));
+    comentar.appendChild(criarElemento('span', 'tnum', String(totalComentarios)));
+    comentar.appendChild(document.createTextNode('Comentar'));
+  }
+
+  const secaoComentarios = criarElemento('div', 'flex flex-col gap-3 border-t border-line/60 px-4 pt-3 pb-4');
+  secaoComentarios.hidden = true;
+
+  const ulComentarios = criarElemento('ul', 'flex flex-col gap-2');
+  const vazioComentarios = criarElemento(
+    'p',
+    'text-[13px] text-ink-2',
+    'Nenhum comentário ainda. Seja a primeira pessoa a comentar!'
+  );
+
+  function renderizarComentarios(): void {
+    ulComentarios.replaceChildren(...listaComentarios.map(criarItemComentarioGrupo));
+    vazioComentarios.hidden = listaComentarios.length > 0;
+  }
+
+  const formComentario = criarElemento('form', 'flex items-center gap-2');
+  const inputComentario = criarElemento(
+    'input',
+    'min-w-0 flex-1 rounded-[10px] border border-line bg-surface px-3 py-2 text-[14px] text-ink placeholder:text-[#8a8a86] focus:border-action focus:outline-none'
+  );
+  inputComentario.type = 'text';
+  inputComentario.placeholder = 'Escreva um comentário...';
+  inputComentario.setAttribute('aria-label', 'Escreva um comentário');
+
+  const botaoEnviar = criarBotaoAcao('Enviar', { tipo: 'submit', tamanho: 'p', extra: 'shrink-0' });
+  formComentario.append(inputComentario, botaoEnviar);
+
+  formComentario.addEventListener('submit', async (evento: SubmitEvent) => {
+    evento.preventDefault();
+    const texto = inputComentario.value.trim();
+    if (!texto) return;
+
+    const idUsuario = post.idUsuarioAtual ?? post.usuarioAtual?.id;
+    const nomeAutor = post.usuarioAtual?.name ?? 'Você';
+    const usernameAutor = post.usuarioAtual?.username ?? 'voce';
+
+    if (devePersistir && post.id && idUsuario) {
+      botaoEnviar.disabled = true;
+      try {
+        const criado = await criarComentario({
+          idConclusaoGrupo: post.id,
+          idUsuario,
+          texto,
+        });
+        listaComentarios.push({
+          id: criado.id,
+          nome: nomeAutor,
+          usuario: usernameAutor,
+          texto: criado.texto,
+          dataHora: criado.dataHora,
+        });
+        totalComentarios = listaComentarios.length;
+        inputComentario.value = '';
+        renderizarComentarios();
+        desenharComentar();
+      } catch (erro) {
+        mostrarToast(erro instanceof Error ? erro.message : 'Não foi possível publicar o comentário.');
+      } finally {
+        botaoEnviar.disabled = false;
+      }
+      return;
+    }
+
+    listaComentarios.push({
+      id: crypto.randomUUID(),
+      nome: nomeAutor,
+      usuario: usernameAutor,
+      texto,
+      dataHora: new Date().toISOString(),
+    });
+    totalComentarios += 1;
+    inputComentario.value = '';
+    renderizarComentarios();
+    desenharComentar();
+  });
+
+  secaoComentarios.append(vazioComentarios, ulComentarios, formComentario);
+
+  comentar.addEventListener('click', () => {
+    comentariosAbertos = !comentariosAbertos;
+    secaoComentarios.hidden = !comentariosAbertos;
+    desenharComentar();
+    if (comentariosAbertos) {
+      inputComentario.focus();
+    }
+  });
+
+  renderizarComentarios();
+  desenharComentar();
   barra.appendChild(comentar);
   cartao.appendChild(barra);
+  cartao.appendChild(secaoComentarios);
   return cartao;
 }
 
