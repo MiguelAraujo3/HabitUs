@@ -2,7 +2,7 @@ import { exigirLogin } from '../components/auth';
 import {
   criarElemento, juntar, criarCabecalhoPagina, criarChipCategoria, criarSeloStatus, criarAviso,
   criarVazio, criarAbas, criarBotaoAcao, criarCampo, criarStepper, criarResumoErros,
-  abrirJanela, criarCorpoJanela, criarAcoesJanela, mostrarToast, CLASSE_INPUT,
+  abrirJanela, criarCorpoJanela, criarAcoesJanela, mostrarToast, criarLinkAcao, CLASSE_INPUT,
   type FilhoDom, type VarianteBotao,
 } from '../components/ui';
 import {
@@ -12,25 +12,29 @@ import {
 } from '../components/grupos';
 import { icone } from '../components/icones';
 import { obterUsuarioAtual, getUserById } from '../data/index';
+import { carregarGrupoCompleto, type AtividadeGrupo, type PessoaGrupo } from '../data/consultasGrupos';
 import * as repoConclusoesGrupo from '../data/conclusoesGrupo';
-import * as repoAtividades from '../data/atividades';
 import * as repoCurtidas from '../data/curtidas';
 import * as repoComentarios from '../data/comentarios';
-import { hoje, paraChave, somarDias } from '../utils/datas';
 import { formatarDia, type StatusPeriodo } from '../utils/periodo';
 
-interface AtividadeGrupoProvisorio {
+// US19 / Task #74-75 — Tela do grupo.
+// Lê ?id= da URL, busca o grupo + atividades + membros + conclusões no Supabase,
+// mostra cabeçalho, link de convite, contêineres de atividades/ranking/conclusões,
+// botão "Postar conclusão" e menu do dono só para quem criou o grupo.
+// Escopo mantido: ações de gerenciar/entrar/sair/postar são placeholders ("em construção").
+
+interface GrupoInfo {
   id: string;
   nome: string;
-  pontos: number;
-  feitoHoje: boolean;
-}
-
-interface PessoaGrupoProvisorio {
-  nome: string;
-  usuario: string;
-  pontos: number;
-  voce: boolean;
+  descricao: string;
+  categoria: string;
+  codigoConvite: string;
+  dataInicio: string;
+  dataFim: string;
+  encerrado: boolean;
+  atividades: AtividadeGrupo[];
+  pessoas: PessoaGrupo[];
 }
 
 interface OpcoesConfirmacao {
@@ -43,145 +47,90 @@ interface OpcoesConfirmacao {
 
 export async function iniciarPaginaGrupo(): Promise<void> {
   const autorizado = await exigirLogin();
+  if (!autorizado) return;
 
-if (autorizado) {
-  // ---------------------------------------------------------------------------
-  // PROVISÓRIO: dados de exemplo até a S1-40 ler o grupo (?id=) no LocalStorage.
-  // Para ver cada situação: ?status=andamento|nao-iniciado|encerrado e ?dono=0 (não sou dono).
+  const conteudo = document.querySelector<HTMLElement>('#conteudo');
+  if (!conteudo) return;
 
   const parametros = new URLSearchParams(window.location.search);
-  const STATUS_PEDIDO = parametros.get('status') ?? '';
-  const status: StatusPeriodo = (
-    ['andamento', 'nao-iniciado', 'encerrado'].includes(STATUS_PEDIDO)
-      ? STATUS_PEDIDO
-      : 'andamento'
-  ) as StatusPeriodo;
-  const souDono = parametros.get('dono') !== '0';
+  const id = parametros.get('id');
 
-  function diaRelativo(dias: number): string {
-    return paraChave(somarDias(hoje(), dias));
+  // Borda: ?id ausente → mensagem amigável + volta para a lista.
+  if (!id || id.trim() === '') {
+    renderizarMensagemGrupo(conteudo, {
+      iconeNome: 'CircleHelp',
+      titulo: 'Grupo não informado',
+      texto: 'Falta o parâmetro ?id= na URL. Volte para a lista de grupos e escolha um grupo.',
+      href: 'grupos.html',
+    });
+    return;
   }
-  const PERIODOS: Record<StatusPeriodo, [number, number]> = {
-    andamento: [-10, 20],
-    'nao-iniciado': [3, 33],
-    encerrado: [-40, -5],
-  };
 
-  const GRUPO: {
-    id: string;
-    nome: string;
-    descricao: string;
-    categoria: string;
-    codigoConvite: string;
-    dataInicio: string;
-    dataFim: string;
-    atividades: AtividadeGrupoProvisorio[];
-    pessoas: PessoaGrupoProvisorio[];
-    postagens: DadosPostagemGrupo[];
-  } = {
-    id: parametros.get('id') ?? 'g1',
-    nome: 'Movimento 30 Dias',
-    descricao: 'Trinta dias de treino para todo mundo sair do sofá.',
-    categoria: 'Esportes e exercícios',
-    codigoConvite: 'movimento-30',
-    dataInicio: diaRelativo(PERIODOS[status][0]),
-    dataFim: diaRelativo(PERIODOS[status][1]),
-    atividades: [
-      { id: 'a1', nome: 'Treino de 30 min', pontos: 5, feitoHoje: true },
-      { id: 'a2', nome: 'Caminhada de 5 km', pontos: 3, feitoHoje: false },
-      { id: 'a3', nome: 'Alongamento', pontos: 2, feitoHoje: false },
-    ],
-    pessoas: [
-      { nome: 'Marina Duarte', usuario: 'marinaduarte', pontos: 18, voce: true },
-      { nome: 'Rafael Lima', usuario: 'rafalima', pontos: 24, voce: false },
-      { nome: 'Beatriz Nogueira', usuario: 'bia.nogueira', pontos: 18, voce: false },
-      { nome: 'Caio Menezes', usuario: 'caiomenezes', pontos: 12, voce: false },
-      { nome: 'Helena Prado', usuario: 'helenaprado', pontos: 7, voce: false },
-    ],
-    postagens: [
-      { nome: 'Rafael Lima', usuario: 'rafalima', voce: false, quando: 'há 25 min', grupo: 'Movimento 30 Dias', atividade: 'Treino de 30 min', pontos: 5, texto: 'Treino feito antes do trabalho. Cheguei na frente no ranking, mas o Caio vem atrás.', curtidas: 8, comentarios: 1 },
-      { nome: 'Marina Duarte', usuario: 'marinaduarte', voce: true, quando: 'ontem', grupo: 'Movimento 30 Dias', atividade: 'Caminhada de 5 km', pontos: 3, texto: 'Cinco quilômetros no parque, com sol e tudo.', curtidas: 3, comentarios: 0 },
-    ],
-  };
-  const DONO_USUARIO = souDono ? 'marinaduarte' : 'rafalima';
   const usuarioAtual = await obterUsuarioAtual();
-  const idUsuarioAtual = usuarioAtual?.id;
+  const idUsuarioAtual = usuarioAtual?.id ?? null;
 
-  async function carregarConclusoesDoGrupo(): Promise<DadosPostagemGrupo[]> {
-    if (status === 'nao-iniciado') {
-      return [];
-    }
-
-    try {
-      const [todasConclusoes, todasAtividades] = await Promise.all([
-        repoConclusoesGrupo.listar(),
-        repoAtividades.listar(),
-      ]);
-      const doGrupo = todasConclusoes
-        .filter((c) => c.idGrupo === GRUPO.id)
-        .sort((a, b) => b.data.localeCompare(a.data));
-
-      if (doGrupo.length > 0) {
-        return Promise.all(
-          doGrupo.map(async (conclusao) => {
-            const [autor, listaCurtidas, comentariosBrutos] = await Promise.all([
-              getUserById(conclusao.idUsuario),
-              repoCurtidas.listarPorConclusaoGrupo(conclusao.id),
-              repoComentarios.listarPorConclusaoGrupo(conclusao.id),
-            ]);
-
-            const atividade = todasAtividades.find((a) => a.id === conclusao.idAtividade);
-            const listaComentarios: ComentarioConclusaoGrupo[] = await Promise.all(
-              comentariosBrutos.map(async (comentario) => {
-                const autorComentario = await getUserById(comentario.idUsuario);
-                return {
-                  id: comentario.id,
-                  nome: autorComentario?.name ?? 'Usuário',
-                  usuario: autorComentario?.username ?? 'usuario',
-                  texto: comentario.texto,
-                  dataHora: comentario.dataHora,
-                };
-              })
-            );
-
-            return {
-              id: conclusao.id,
-              nome: autor?.name ?? 'Usuário',
-              usuario: autor?.username ?? 'usuario',
-              voce: Boolean(idUsuarioAtual && conclusao.idUsuario === idUsuarioAtual),
-              quando: formatarDia(conclusao.data),
-              grupo: GRUPO.nome,
-              atividade: atividade?.nome ?? 'Atividade',
-              pontos: atividade?.pontos ?? 0,
-              texto: conclusao.texto,
-              foto: conclusao.foto ?? undefined,
-              curtidas: listaCurtidas.length,
-              curtiu: Boolean(
-                idUsuarioAtual && listaCurtidas.some((c) => c.idUsuario === idUsuarioAtual)
-              ),
-              listaComentarios,
-              idUsuarioAtual,
-              usuarioAtual,
-              persistirNoBanco: true,
-            };
-          })
-        );
-      }
-    } catch (erro) {
-      console.error('Não foi possível carregar conclusões do grupo no Supabase:', erro);
-    }
-
-    return GRUPO.postagens.map((post) => ({
-      ...post,
-      idUsuarioAtual,
-      usuarioAtual,
-      persistirNoBanco: false,
-    }));
+  let completo: Awaited<ReturnType<typeof carregarGrupoCompleto>>;
+  try {
+    completo = await carregarGrupoCompleto(id, idUsuarioAtual);
+  } catch (erro) {
+    console.error('Não foi possível carregar o grupo no Supabase:', erro);
+    renderizarMensagemGrupo(conteudo, {
+      iconeNome: 'CircleHelp',
+      titulo: 'Não foi possível carregar o grupo',
+      texto: 'Tente novamente em instantes ou volte para a lista de grupos.',
+      href: 'grupos.html',
+    });
+    return;
   }
 
-  const POSTAGENS = await carregarConclusoesDoGrupo();
+  // Borda: id inválido / grupo não encontrado.
+  if (!completo) {
+    renderizarMensagemGrupo(conteudo, {
+      iconeNome: 'CircleHelp',
+      titulo: 'Grupo não encontrado',
+      texto: 'Esse grupo não existe ou você não tem acesso. Volte para a lista de grupos.',
+      href: 'grupos.html',
+    });
+    return;
+  }
 
+  const { grupo, atividades, pessoas, souDono } = completo;
+
+  // Status pelas datas reais; ?status= continua disponível como sobrescrita para testes/demo.
+  const statusPedido = parametros.get('status') ?? '';
+  // Real: grupo.encerrado (flag do banco) ou dataFim < hoje (statusDoPeriodo); ?status= sobrescreve para testes.
+  const statusBase: StatusPeriodo = grupo.encerrado ? 'encerrado' : completo.status;
+  const status: StatusPeriodo = (
+    ['andamento', 'nao-iniciado', 'encerrado'].includes(statusPedido)
+      ? statusPedido
+      : statusBase
+  ) as StatusPeriodo;
   const encerrado = status === 'encerrado';
+
+  const GRUPO: GrupoInfo = {
+    id: grupo.id,
+    nome: grupo.nome,
+    descricao: grupo.descricao,
+    categoria: grupo.categoria,
+    codigoConvite: grupo.codigoConvite,
+    dataInicio: grupo.dataInicio,
+    dataFim: grupo.dataFim,
+    encerrado: grupo.encerrado,
+    atividades,
+    pessoas,
+  };
+
+  const DONO_USUARIO = completo.donoUsername;
+
+  // Conclusões (feed) reais do grupo + curtidas/comentários; mescla antes de renderizar.
+  const POSTAGENS = await carregarConclusoesDoGrupo(
+    GRUPO,
+    status,
+    idUsuarioAtual,
+    usuarioAtual ? { id: usuarioAtual.id, name: usuarioAtual.name, username: usuarioAtual.username } : null
+  );
+
+  const meusPontos = GRUPO.pessoas.find((p) => p.voce)?.pontos ?? 0;
   const ABAS = ['feed', 'ranking', 'atividades', 'membros'];
 
   function emConstrucao(tarefa: string): void {
@@ -200,8 +149,6 @@ if (autorizado) {
     });
     return p;
   }
-
-  const meusPontos = GRUPO.pessoas.find((p) => p.voce)!.pontos;
 
   // ---------------------------------------------------------------------------
   // Janelas
@@ -224,7 +171,7 @@ if (autorizado) {
 
   function abrirJanelaSair(): void {
     const outros = GRUPO.pessoas.filter((p) => p.usuario !== DONO_USUARIO || !souDono);
-    const sucessor = GRUPO.pessoas.find((p) => !p.voce)!;
+    const sucessor = GRUPO.pessoas.find((p) => !p.voce);
     let titulo = 'Sair do grupo?';
     let textoConfirmar = 'Sair do grupo';
     let corpo = [
@@ -235,14 +182,14 @@ if (autorizado) {
       titulo = 'Sair e transferir o grupo?';
       textoConfirmar = 'Sair e transferir grupo';
       corpo = [
-        paragrafo([sucessor.nome], ', quem entrou primeiro, passa a ser a pessoa dona do grupo.'),
+        paragrafo([sucessor?.nome ?? 'Outro membro'], ', quem entrou primeiro, passa a ser a pessoa dona do grupo.'),
         paragrafo('Você perde seus pontos e pode voltar pelo link de convite.'),
       ];
     }
     abrirConfirmacao({ titulo, corpo, textoConfirmar, tarefa: 'S1-50' });
   }
 
-  function abrirJanelaRemoverMembro(pessoa: PessoaGrupoProvisorio): void {
+  function abrirJanelaRemoverMembro(pessoa: PessoaGrupo): void {
     abrirConfirmacao({
       titulo: `Remover ${pessoa.nome.split(' ')[0]}?`,
       corpo: [
@@ -335,7 +282,7 @@ if (autorizado) {
       formulario.noValidate = true;
       const resumo = criarElemento('div');
 
-      // Atividade (rádio)
+      // Atividade (radio)
       const conjunto = criarElemento('fieldset');
       conjunto.appendChild(criarElemento('legend', 'mb-2 text-[15px] font-medium', 'Atividade'));
       const grupoRadio = criarElemento('div', 'space-y-2');
@@ -560,7 +507,7 @@ if (autorizado) {
       raiz.appendChild(criarElemento('p', 'mb-2 px-1 text-[17px] font-semibold', 'Ranking final'));
     }
     const lista = criarListaCaixa(undefined, 'ol');
-    // RUBRICA: programação funcional (calcularPosicoes usa sort + map)
+    // calcularPosicoes usa sort + map; posição só muda quando os pontos mudam
     calcularPosicoes(GRUPO.pessoas).forEach((pessoa) => lista.appendChild(criarLinhaRanking(pessoa)));
     raiz.appendChild(lista);
     return raiz;
@@ -580,7 +527,7 @@ if (autorizado) {
         nome: pessoa.nome,
         usuario: pessoa.usuario,
         voce: pessoa.voce,
-        dono: pessoa.usuario === DONO_USUARIO,
+        dono: pessoa.dono,
         podeRemover: souDono && !pessoa.voce && !encerrado,
         aoRemover: () => abrirJanelaRemoverMembro(pessoa),
       }));
@@ -598,16 +545,15 @@ if (autorizado) {
   };
 
   function montarPagina(): void {
-    const conteudo = document.querySelector('#conteudo')!;
-    conteudo.replaceChildren();
+    conteudo!.replaceChildren();
     document.title = `${GRUPO.nome} - HabitUs`;
 
-    conteudo.appendChild(criarCabecalhoPagina({
+    conteudo!.appendChild(criarCabecalhoPagina({
       titulo: GRUPO.nome,
       voltarPara: 'grupos.html',
       direita: souDono ? criarBotaoGerenciar() : undefined,
     }));
-    conteudo.appendChild(criarResumoDoGrupo());
+    conteudo!.appendChild(criarResumoDoGrupo());
 
     const painel = criarElemento('div', 'mt-3');
     painel.setAttribute('role', 'tabpanel');
@@ -636,11 +582,93 @@ if (autorizado) {
         { id: 'membros', rotulo: 'Membros' },
       ],
     }));
-    conteudo.appendChild(fixa);
-    conteudo.appendChild(painel);
+    conteudo!.appendChild(fixa);
+    conteudo!.appendChild(painel);
     mostrarAba(abaInicial);
   }
 
   montarPagina();
 }
+
+// Conclusões reais do grupo (conclusoes_grupo) + curtidas/comentários; mapeia para DadosPostagemGrupo.
+async function carregarConclusoesDoGrupo(
+  grupo: GrupoInfo,
+  status: StatusPeriodo,
+  idUsuarioAtual: string | null,
+  usuarioAtual: { id: string; name: string; username: string } | null
+): Promise<DadosPostagemGrupo[]> {
+  if (status === 'nao-iniciado') return [];
+
+  try {
+    const todasConclusoes = await repoConclusoesGrupo.listar();
+    const doGrupo = todasConclusoes
+      .filter((c) => c.idGrupo === grupo.id)
+      .sort((a, b) => b.data.localeCompare(a.data));
+
+    return Promise.all(
+      doGrupo.map(async (conclusao) => {
+        const [autor, listaCurtidas, comentariosBrutos] = await Promise.all([
+          getUserById(conclusao.idUsuario),
+          repoCurtidas.listarPorConclusaoGrupo(conclusao.id),
+          repoComentarios.listarPorConclusaoGrupo(conclusao.id),
+        ]);
+
+        const atividade = grupo.atividades.find((a) => a.id === conclusao.idAtividade);
+        const listaComentarios: ComentarioConclusaoGrupo[] = await Promise.all(
+          comentariosBrutos.map(async (comentario) => {
+            const autorComentario = await getUserById(comentario.idUsuario);
+            return {
+              id: comentario.id,
+              nome: autorComentario?.name ?? 'Usuário',
+              usuario: autorComentario?.username ?? 'usuario',
+              texto: comentario.texto,
+              dataHora: comentario.dataHora,
+            };
+          })
+        );
+
+        return {
+          id: conclusao.id,
+          nome: autor?.name ?? 'Usuário',
+          usuario: autor?.username ?? 'usuario',
+          voce: idUsuarioAtual !== null && conclusao.idUsuario === idUsuarioAtual,
+          quando: formatarDia(conclusao.data),
+          grupo: grupo.nome,
+          atividade: atividade?.nome ?? 'Atividade',
+          pontos: atividade?.pontos ?? 0,
+          texto: conclusao.texto,
+          foto: conclusao.foto ?? undefined,
+          curtidas: listaCurtidas.length,
+          curtiu: idUsuarioAtual !== null && listaCurtidas.some((c) => c.idUsuario === idUsuarioAtual),
+          listaComentarios,
+          idUsuarioAtual: idUsuarioAtual ?? undefined,
+          usuarioAtual,
+          persistirNoBanco: true,
+        };
+      })
+    );
+  } catch (erro) {
+    console.error('Não foi possível carregar conclusões do grupo no Supabase:', erro);
+    return [];
+  }
+}
+
+// Mensagem amigável + volta para a lista (bordas: ?id ausente/inválido, grupo não encontrado).
+function renderizarMensagemGrupo(
+  conteudo: HTMLElement,
+  { iconeNome, titulo, texto, href }: { iconeNome: string; titulo: string; texto: string; href: string }
+): void {
+  conteudo.replaceChildren();
+  document.title = `${titulo} - HabitUs`;
+  conteudo.appendChild(
+    criarCabecalhoPagina({ titulo: 'Grupo', voltarPara: href })
+  );
+  conteudo.appendChild(
+    criarVazio({
+      iconeNome,
+      titulo,
+      texto,
+      acao: criarLinkAcao('Voltar para Grupos', { href }),
+    })
+  );
 }
