@@ -3,20 +3,10 @@ import {
   criarElemento, criarTituloGrande, criarLinkAcao, criarBotaoAcao, criarVazio, CLASSE_INPUT,
 } from '../components/ui';
 import { criarCartaoGrupo } from '../components/grupos';
+import { obterUsuarioAtual } from '../data/index';
+import { listarMeusGrupos, type MeuGrupo } from '../data/consultasGrupos';
 import { extrairCodigo } from '../rules/codigoConvite';
 import type { StatusPeriodo } from '../utils/periodo';
-
-// Shape mínimo do cartão de grupo (#73 preenche com dados reais; neste commit #72 a página é montada).
-interface MeuGrupo {
-  id: string;
-  nome: string;
-  categoria: string;
-  dataInicio: string;
-  dataFim: string;
-  quantidadeMembros: number;
-  minhaPosicao: number | null;
-  status: StatusPeriodo;
-}
 
 interface SecaoGrupo {
   chave: StatusPeriodo;
@@ -29,12 +19,27 @@ const SECOES: SecaoGrupo[] = [
   { chave: 'encerrado', titulo: 'Encerrado' },
 ];
 
-// US19 / Task #72 — Página de grupos: "Criar grupo", "Entrar com link", cartões, estado vazio.
+// US19 / Task #72-73 — Página de grupos.
+// Lista "meus grupos" (sou membro, não bloqueado): nome, categoria, minha posição e prazo;
+// cada cartão leva para grupo.html?id=<id>. Estado vazio quando não participo de nenhum.
+// "Criar grupo" vai para a página existente; "Entrar com link" encaminha o código para o
+// convite (não implementa aqui a lógica de entrar no grupo — fora do escopo da US19).
 export async function iniciarPaginaGrupos(): Promise<void> {
   const autorizado = await exigirLogin();
   if (!autorizado) return;
 
-  montarPagina([]);
+  const usuario = await obterUsuarioAtual();
+
+  let meusGrupos: MeuGrupo[] = [];
+  try {
+    meusGrupos = await listarMeusGrupos(usuario?.id ?? null);
+  } catch (erro) {
+    // Falha ao consultar o Supabase: não quebra a página; mostra estado vazio e loga.
+    console.error('Não foi possível carregar seus grupos no Supabase:', erro);
+    meusGrupos = [];
+  }
+
+  montarPagina(meusGrupos);
 }
 
 function criarSecao(secao: SecaoGrupo, grupos: MeuGrupo[]): HTMLElement {
@@ -58,6 +63,7 @@ function criarSecao(secao: SecaoGrupo, grupos: MeuGrupo[]): HTMLElement {
   return bloco;
 }
 
+// "Entrar com link": aceita o link inteiro ou só o código (regra pura extrairCodigo).
 function criarFormularioCodigo(): HTMLFormElement {
   const formulario = criarElemento('form', 'mt-4 flex gap-2');
   const rotulo = criarElemento('label', 'sr-only', 'Código de convite');
@@ -102,6 +108,7 @@ function montarPagina(meusGrupos: MeuGrupo[]): void {
       })
     );
   } else {
+    // Programação funcional: filter agrupa os grupos por status (andamento / não iniciado / encerrado)
     SECOES.forEach((secao) => {
       const doStatus = meusGrupos.filter((g) => g.status === secao.chave);
       if (doStatus.length > 0) {
