@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Dev local: permite HMR quando acessa pela rede (ex.: http://192.168.56.1:3000), não só localhost.
+  allowedDevOrigins: ['192.168.56.1'],
   async rewrites() {
     return [
       { source: '/index.html', destination: '/' },
