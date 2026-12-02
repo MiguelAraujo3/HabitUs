@@ -13,14 +13,8 @@ import { montarLinkConvite as montarLinkConvitePuro } from '../rules/codigoConvi
 import { alternarCurtidaConclusaoGrupo } from '../data/curtidas';
 import { criar as criarComentario } from '../data/comentarios';
 
-export interface PessoaComPontos {
-  pontos: number;
-
-}
-
-export type PessoaComPosicao<T extends PessoaComPontos> = T & {
-  posicao: number;
-};
+export type { PessoaComPontos, PessoaComPosicao } from '../rules/ranking';
+export { calcularPosicoes } from '../rules/ranking';
 
 export interface OpcoesCartaoGrupo {
   grupo: Pick<Grupo, 'id' | 'nome' | 'categoria' | 'dataInicio' | 'dataFim'>;
@@ -117,21 +111,6 @@ export function textoMembros(quantidade: number): string {
 // "13 out – 12 nov"
 export function textoPeriodo(dataInicio: string, dataFim: string): string {
   return `${formatarDia(dataInicio)} – ${formatarDia(dataFim)}`;
-}
-
-// Ranking com empate na mesma posição, sem pular (1º, 1º, 2º).
-// RUBRICA: programação funcional (sort e map; a posição só muda quando os pontos mudam)
-export function calcularPosicoes<T extends PessoaComPontos>(pessoas: T[]): Array<PessoaComPosicao<T>> {
-  const ordenadas = [...pessoas].sort((a, b) => b.pontos - a.pontos);
-  let posicao = 0;
-  let anterior: number | null = null;
-  return ordenadas.map((pessoa) => {
-    if (pessoa.pontos !== anterior) {
-      posicao += 1;
-      anterior = pessoa.pontos;
-    }
-    return { ...pessoa, posicao };
-  });
 }
 
 // ---------------------------------------------------------------------------
