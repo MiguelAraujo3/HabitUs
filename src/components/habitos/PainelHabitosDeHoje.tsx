@@ -8,9 +8,9 @@ import Link from 'next/link';
 import { useAutenticacao } from '../../contexts/AuthContext';
 import { useHabitos } from '../../hooks/useHabitos';
 import { conclusaoDoDia } from '../../rules/habitosDoDia';
-import { formatarSequencia } from '../../utils/sequencia';
 import type { ConclusaoHabito, Habito } from '../../types/habito';
 import { sequenciaDoHabito } from './apresentacao';
+import { ChamaSequencia } from './ChamaSequencia';
 import { IconeSvg } from './IconeSvg';
 
 // Classes do Tailwind (strings fixas, escritas por extenso para o Tailwind encontrá-las)
@@ -33,7 +33,6 @@ function ItemPainel({ habito, conclusoes, chaveHoje, aoAlternar }: ItemPainelPro
   const feito = conclusaoDoDia(habito, conclusoes, chaveHoje) !== null;
   // O número da chama é sempre a sequência em dias (nos hábitos semanais, a soma das metas)
   const sequencia = sequenciaDoHabito(habito, conclusoes, chaveHoje);
-  const rotuloSequencia = `Sequência atual: ${formatarSequencia(sequencia.atual)}`;
 
   return (
     <li className="flex items-center gap-3 py-2.5" data-id={habito.id}>
@@ -54,15 +53,7 @@ function ItemPainel({ habito, conclusoes, chaveHoje, aoAlternar }: ItemPainelPro
         {habito.nome}
       </span>
 
-      <span
-        className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-red-700"
-        role="img"
-        title={rotuloSequencia}
-        aria-label={rotuloSequencia}
-      >
-        <IconeSvg nome="chama" className="size-3" />
-        <span aria-hidden="true">{sequencia.atual}</span>
-      </span>
+      <ChamaSequencia dias={sequencia.atual} variante="painel" />
     </li>
   );
 }
