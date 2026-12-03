@@ -29,6 +29,9 @@ export const CLASSE_ERRO = 'mt-1.5 text-sm text-(--chama-ink)';
 export const CLASSE_BTN_PRIMARIO =
   'flex-1 cursor-pointer rounded-xl bg-brand-blue px-5 py-3 text-base font-semibold text-white ' +
   'transition-colors hover:bg-(--azul-escuro) disabled:cursor-default disabled:opacity-60';
+export const CLASSE_BTN_PERIGO =
+  'flex-1 cursor-pointer rounded-xl bg-(--chama-ink) px-5 py-3 text-base font-semibold text-white ' +
+  'transition hover:brightness-90 disabled:cursor-default disabled:opacity-60';
 export const CLASSE_BTN_SECUNDARIO =
   'cursor-pointer rounded-xl border border-(--line) bg-white px-5 py-3 text-base font-semibold ' +
   'transition-colors hover:bg-brand-ice';
@@ -57,3 +60,11 @@ export const CLASSE_ITEM =
   'relative flex items-start gap-4 border-b border-(--line) px-4 py-4 last:border-b-0';
 export const CLASSE_ITEM_FEITO =
   `${CLASSE_ITEM} bg-(--lima-suave) before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-(--lima)`;
+
+// Botões de editar e excluir do cartão (ícones)
+export const CLASSE_BTN_ACAO =
+  'inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-brand-light-gray ' +
+  'transition-colors hover:bg-(--line) hover:text-brand-dark';
+export const CLASSE_BTN_ACAO_PERIGO =
+  'inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-brand-light-gray ' +
+  'transition-colors hover:bg-(--chama-bg) hover:text-(--chama-ink)';

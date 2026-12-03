@@ -2,16 +2,19 @@
 
 import { rotuloFrequencia } from '../../rules/frequencia';
 import type { ConclusaoHabito, Habito } from '../../types/habito';
+import { AcoesHabito } from './AcoesHabito';
 import { sequenciaDoHabito, textoSequencia } from './apresentacao';
 
 interface ItemNaoHojeProps {
   habito: Habito;
   conclusoes: ConclusaoHabito[];
   chaveHoje: string;
+  aoEditar: (habito: Habito) => void;
+  aoExcluir: (habito: Habito) => void;
 }
 
 // Hábito de "dias da semana" que não é de hoje: aparece sem o botão de marcar
-export function ItemNaoHoje({ habito, conclusoes, chaveHoje }: ItemNaoHojeProps) {
+export function ItemNaoHoje({ habito, conclusoes, chaveHoje, aoEditar, aoExcluir }: ItemNaoHojeProps) {
   const seq = sequenciaDoHabito(habito, conclusoes, chaveHoje);
 
   return (
@@ -22,6 +25,7 @@ export function ItemNaoHoje({ habito, conclusoes, chaveHoje }: ItemNaoHojeProps)
           Dias: {rotuloFrequencia(habito.frequencia)} · {textoSequencia(seq)}
         </p>
       </div>
+      <AcoesHabito habito={habito} aoEditar={aoEditar} aoExcluir={aoExcluir} />
       <span className="hidden whitespace-nowrap text-sm font-medium text-brand-light-gray sm:inline">
         Não é hoje
       </span>

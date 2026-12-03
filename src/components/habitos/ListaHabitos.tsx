@@ -16,6 +16,8 @@ interface ListaHabitosProps {
   carregando: boolean;
   aoAlternar: (idHabito: string) => void;
   aoNovoHabito: () => void;
+  aoEditar: (habito: Habito) => void;
+  aoExcluir: (habito: Habito) => void;
 }
 
 export function ListaHabitos({
@@ -27,6 +29,8 @@ export function ListaHabitos({
   carregando,
   aoAlternar,
   aoNovoHabito,
+  aoEditar,
+  aoExcluir,
 }: ListaHabitosProps) {
   const [naoHojeAberto, setNaoHojeAberto] = useState(true);
 
@@ -73,6 +77,8 @@ export function ListaHabitos({
                 conclusoes={conclusoes}
                 chaveHoje={chaveHoje}
                 aoAlternar={aoAlternar}
+                aoEditar={aoEditar}
+                aoExcluir={aoExcluir}
               />
             ))
           )}
@@ -97,7 +103,14 @@ export function ListaHabitos({
           </button>
           <div id="lista-nao-hoje" className="mt-2.5 overflow-hidden rounded-2xl bg-white" hidden={!naoHojeAberto}>
             {foraHoje.map((habito) => (
-              <ItemNaoHoje key={habito.id} habito={habito} conclusoes={conclusoes} chaveHoje={chaveHoje} />
+              <ItemNaoHoje
+                key={habito.id}
+                habito={habito}
+                conclusoes={conclusoes}
+                chaveHoje={chaveHoje}
+                aoEditar={aoEditar}
+                aoExcluir={aoExcluir}
+              />
             ))}
           </div>
         </section>

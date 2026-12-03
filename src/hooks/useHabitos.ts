@@ -1,16 +1,16 @@
 'use client';
 
 // Carrega os hábitos e as conclusões do usuário logado e expõe as ações da página Hábitos e do
-// painel lateral "Hábitos de hoje" (marcar/desmarcar hoje e criar). Os dados vêm da camada
+// painel lateral "Hábitos de hoje" (marcar/desmarcar hoje, criar, editar e excluir). Os dados vêm da camada
 // src/data/ e as regras de src/rules/. Quando outra aba muda os dados, recarrega sozinho.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAutenticacao } from '../contexts/AuthContext';
-import { carregarHabitosDoUsuario } from '../data/consultas';
+import { carregarHabitosDoUsuario, editarHabitoDoUsuario, excluirHabitoDoUsuario } from '../data/consultas';
 import { criar as criarHabito } from '../data/habitos';
 import { alternarConclusaoHoje } from '../data/conclusoesHabito';
 import { contarFeitos, ehDoDia } from '../rules/habitosDoDia';
 import { normalizarFrequencia, validarFrequencia } from '../rules/frequencia';
-import { chaveCategoria } from '../rules/habito';
+import { chaveCategoria, type DadosEdicao } from '../rules/habito';
 import { deChave, hoje, paraChave } from '../utils/datas';
 import { criarSincronizacaoDeHabitos, type SincronizacaoDeHabitos } from '../utils/sincronizacaoHabitos';
 import type { ConclusaoHabito, DadosFormularioHabito, Habito } from '../types/habito';
@@ -158,6 +158,33 @@ export function useHabitos() {
     [idUsuario]
   );
 
+  // Edita o hábito (as regras e a conferência dos dados salvos ficam em data/consultas.ts).
+  // Lança erro se a edição não for permitida ou o banco falhar: o formulário mostra a mensagem.
+  const editar = useCallback(
+    async (idHabito: string, dados: DadosEdicao): Promise<Habito> => {
+      if (!idUsuario) throw new Error('Usuário não encontrado.');
+
+      const atualizado = await editarHabitoDoUsuario(idUsuario, idHabito, dados, paraChave(hoje()));
+      setHabitos((atuais) => atuais.map((h) => (h.id === idHabito ? atualizado : h)));
+      sincronizacao.current?.avisar();
+      return atualizado;
+    },
+    [idUsuario]
+  );
+
+  // Exclui o hábito e, junto, as conclusões dele (o banco apaga em cascata)
+  const excluir = useCallback(
+    async (idHabito: string): Promise<void> => {
+      if (!idUsuario) throw new Error('Usuário não encontrado.');
+
+      await excluirHabitoDoUsuario(idUsuario, idHabito);
+      setHabitos((atuais) => atuais.filter((h) => h.id !== idHabito));
+      setConclusoes((atuais) => atuais.filter((c) => c.idHabito !== idHabito));
+      sincronizacao.current?.avisar();
+    },
+    [idUsuario]
+  );
+
   return {
     carregando: carregandoUsuario || (idUsuario !== null && carregandoDados),
     falhouAoCarregar,
@@ -169,5 +196,7 @@ export function useHabitos() {
     feitos,
     alternar,
     adicionar,
+    editar,
+    excluir,
   };
 }

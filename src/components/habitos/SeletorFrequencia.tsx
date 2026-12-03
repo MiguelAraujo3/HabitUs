@@ -11,6 +11,9 @@ interface SeletorFrequenciaProps {
   aoMudarDias: (dias: number[]) => void;
   vezes: number;
   aoMudarVezes: (vezes: number) => void;
+  // Edição de um hábito de "dias da semana": só os dias aparecem, para trocar por outros
+  // (nesta quantidade). Sem isso, é a escolha completa de frequência de um hábito novo.
+  quantidadeParaTrocar?: number;
   aviso: string; // aviso de "equivale a todos os dias" (vazio = sem aviso)
   erro?: string;
   idErro: string;
@@ -27,12 +30,51 @@ export function SeletorFrequencia({
   aoMudarDias,
   vezes,
   aoMudarVezes,
+  quantidadeParaTrocar,
   aviso,
   erro,
   idErro,
 }: SeletorFrequenciaProps) {
   function alternarDia(dia: number): void {
     aoMudarDias(dias.includes(dia) ? dias.filter((d) => d !== dia) : [...dias, dia]);
+  }
+
+  // Os botões de dia (um por dia da semana), iguais ao criar e ao trocar os dias
+  const botoesDeDia = (
+    <div role="group" aria-label="Dias da semana" className="flex flex-wrap gap-2">
+      {DIAS_ABREV.map((abreviado, dia) => (
+        <label key={dia} className="cursor-pointer">
+          <input
+            type="checkbox"
+            name="dia"
+            value={dia}
+            aria-label={DIAS_NOME[dia]}
+            checked={dias.includes(dia)}
+            onChange={() => alternarDia(dia)}
+            className="peer sr-only"
+          />
+          <span className={CLASSE_CHIP}>{abreviado}</span>
+        </label>
+      ))}
+    </div>
+  );
+
+  if (quantidadeParaTrocar !== undefined) {
+    return (
+      <fieldset className="min-w-0 border-0 p-0" aria-describedby={erro ? idErro : undefined}>
+        <legend className="mb-2 block p-0 text-[15px] font-semibold">Dias da semana</legend>
+        <p className="mb-2 text-sm text-brand-light-gray">
+          {`Troque os dias, mantendo ${quantidadeParaTrocar} ${quantidadeParaTrocar === 1 ? 'dia' : 'dias'}. ` +
+            'A mudança vale a partir de hoje e não altera o histórico.'}
+        </p>
+        {botoesDeDia}
+        {erro && (
+          <p id={idErro} className={CLASSE_ERRO} role="alert">
+            {erro}
+          </p>
+        )}
+      </fieldset>
+    );
   }
 
   return (
@@ -68,22 +110,7 @@ export function SeletorFrequencia({
             <p className="mb-2 text-sm text-brand-light-gray">
               Em quais dias? Nos outros dias o hábito fica em &quot;Não é hoje&quot;.
             </p>
-            <div role="group" aria-label="Dias da semana" className="flex flex-wrap gap-2">
-              {DIAS_ABREV.map((abreviado, dia) => (
-                <label key={dia} className="cursor-pointer">
-                  <input
-                    type="checkbox"
-                    name="dia"
-                    value={dia}
-                    aria-label={DIAS_NOME[dia]}
-                    checked={dias.includes(dia)}
-                    onChange={() => alternarDia(dia)}
-                    className="peer sr-only"
-                  />
-                  <span className={CLASSE_CHIP}>{abreviado}</span>
-                </label>
-              ))}
-            </div>
+            {botoesDeDia}
           </div>
         )}
 

@@ -1,15 +1,18 @@
 'use client';
 
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { equivaleATodosOsDias, validarFrequencia } from '../../rules/frequencia';
+import { equivaleATodosOsDias, validarFrequencia, validarTrocaDeDias } from '../../rules/frequencia';
 import {
   ROTULOS_CATEGORIA,
   TAMANHO_MAX_DESCRICAO,
   TAMANHO_MAX_NOME,
+  chaveCategoria,
   validarCampos,
+  type DadosEdicao,
   type ErrosCampos,
 } from '../../rules/habito';
-import type { DadosFormularioHabito, Frequencia, TipoFrequencia } from '../../types/habito';
+import { formatarSequencia } from '../../utils/sequencia';
+import type { DadosFormularioHabito, Frequencia, Habito, TipoFrequencia } from '../../types/habito';
 import { CLASSE_BTN_PRIMARIO, CLASSE_BTN_SECUNDARIO, CLASSE_CAMPO, CLASSE_ERRO } from './estilos';
 import { SeletorFrequencia } from './SeletorFrequencia';
 
@@ -17,8 +20,11 @@ const META_PADRAO = 3; // vezes por semana já selecionadas ao escolher "Vezes p
 
 type Erros = ErrosCampos & { frequencia?: string; geral?: string };
 
-interface FormularioNovoHabitoProps {
-  aoSalvar: (dados: DadosFormularioHabito) => Promise<unknown>;
+interface FormularioHabitoProps {
+  habito: Habito | null; // null = novo hábito; um hábito = edição dele
+  recorde: number; // maior sequência do hábito em edição (0 ao criar)
+  aoCriar: (dados: DadosFormularioHabito) => Promise<unknown>;
+  aoEditar: (idHabito: string, dados: DadosEdicao) => Promise<unknown>;
   aoCancelar: () => void;
 }
 
@@ -38,18 +44,26 @@ function avisoTodosOsDias(frequencia: Frequencia): string {
     : '7 vezes por semana é o mesmo que todos os dias: o hábito será criado como “Todos os dias”.';
 }
 
-export function FormularioNovoHabito({ aoSalvar, aoCancelar }: FormularioNovoHabitoProps) {
+// Formulário de novo hábito e de edição. Na edição:
+// - com recorde maior que zero, só a descrição (e os dias) podem mudar: nome e categoria ficam travados;
+// - a frequência só aparece nos hábitos de "dias da semana", e só para trocar os dias (na mesma quantidade).
+// As regras de verdade são conferidas de novo ao gravar (data/consultas.ts); aqui é só o aviso ao usuário.
+export function FormularioHabito({ habito, recorde, aoCriar, aoEditar, aoCancelar }: FormularioHabitoProps) {
   const id = useId();
+  const editando = habito !== null;
+  const frequenciaAtual = habito ? habito.frequencia : null;
+  const diasAtuais = frequenciaAtual && frequenciaAtual.tipo === 'dias-semana' ? frequenciaAtual.dias : null;
+  const apenasDescricao = editando && recorde > 0;
   const formRef = useRef<HTMLFormElement>(null);
   const nomeRef = useRef<HTMLInputElement>(null);
   const categoriaRef = useRef<HTMLSelectElement>(null);
   const descricaoRef = useRef<HTMLTextAreaElement>(null);
 
-  const [nome, setNome] = useState('');
-  const [categoria, setCategoria] = useState('');
-  const [descricao, setDescricao] = useState('');
-  const [tipoFrequencia, setTipoFrequencia] = useState<TipoFrequencia>('diaria');
-  const [dias, setDias] = useState<number[]>([]);
+  const [nome, setNome] = useState(habito?.nome ?? '');
+  const [categoria, setCategoria] = useState(habito ? chaveCategoria(habito.categoria) : '');
+  const [descricao, setDescricao] = useState(habito?.descricao ?? '');
+  const [tipoFrequencia, setTipoFrequencia] = useState<TipoFrequencia>(diasAtuais ? 'dias-semana' : 'diaria');
+  const [dias, setDias] = useState<number[]>(diasAtuais ? [...diasAtuais] : []);
   const [vezes, setVezes] = useState(META_PADRAO);
   const [erros, setErros] = useState<Erros>({});
   const [salvando, setSalvando] = useState(false);
@@ -63,12 +77,24 @@ export function FormularioNovoHabito({ aoSalvar, aoCancelar }: FormularioNovoHab
     formRef.current?.querySelector<HTMLInputElement>(seletor)?.focus();
   }
 
+  // Ao criar vale a validação normal. Ao editar, só os hábitos de "dias da semana" têm o que
+  // validar, e só a troca dos dias (mesma quantidade).
+  function validarFrequenciaDoFormulario(): string | null {
+    if (!habito) return validarFrequencia(frequencia);
+    if (habito.frequencia.tipo !== 'dias-semana') return null;
+    return validarTrocaDeDias(habito.frequencia, dias);
+  }
+
   async function aoEnviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
 
     const dados = { nome: nome.trim(), categoria, descricao: descricao.trim() };
     const errosCampos = validarCampos(dados);
-    const erroFrequencia = validarFrequencia(frequencia);
+    if (apenasDescricao) {
+      delete errosCampos.nome; // com recorde, nome e categoria não entram na alteração
+      delete errosCampos.categoria;
+    }
+    const erroFrequencia = validarFrequenciaDoFormulario();
 
     setErros({ ...errosCampos, ...(erroFrequencia ? { frequencia: erroFrequencia } : {}) });
 
@@ -80,7 +106,13 @@ export function FormularioNovoHabito({ aoSalvar, aoCancelar }: FormularioNovoHab
 
     setSalvando(true);
     try {
-      await aoSalvar({ ...dados, frequencia });
+      if (habito) {
+        const dadosEdicao: DadosEdicao = apenasDescricao ? { descricao: dados.descricao } : dados;
+        if (diasAtuais !== null) dadosEdicao.dias = dias;
+        await aoEditar(habito.id, dadosEdicao);
+      } else {
+        await aoCriar({ ...dados, frequencia });
+      }
       aoCancelar(); // fecha a janela
     } catch (erro) {
       console.error(erro);
@@ -110,9 +142,10 @@ export function FormularioNovoHabito({ aoSalvar, aoCancelar }: FormularioNovoHab
           className={CLASSE_CAMPO}
           value={nome}
           onChange={(e) => setNome(e.target.value)}
+          disabled={apenasDescricao}
           aria-invalid={erros.nome ? true : undefined}
           aria-describedby={erros.nome ? idErroNome : undefined}
-          data-foco-inicial
+          data-foco-inicial={apenasDescricao ? undefined : true}
         />
         {erros.nome && (
           <p id={idErroNome} className={CLASSE_ERRO}>
@@ -132,6 +165,7 @@ export function FormularioNovoHabito({ aoSalvar, aoCancelar }: FormularioNovoHab
           className={CLASSE_CAMPO}
           value={categoria}
           onChange={(e) => setCategoria(e.target.value)}
+          disabled={apenasDescricao}
           aria-invalid={erros.categoria ? true : undefined}
           aria-describedby={erros.categoria ? idErroCategoria : undefined}
         >
@@ -164,6 +198,7 @@ export function FormularioNovoHabito({ aoSalvar, aoCancelar }: FormularioNovoHab
           onChange={(e) => setDescricao(e.target.value)}
           aria-invalid={erros.descricao ? true : undefined}
           aria-describedby={erros.descricao ? idErroDescricao : undefined}
+          data-foco-inicial={apenasDescricao ? true : undefined}
         />
         {erros.descricao && (
           <p id={idErroDescricao} className={CLASSE_ERRO}>
@@ -172,17 +207,30 @@ export function FormularioNovoHabito({ aoSalvar, aoCancelar }: FormularioNovoHab
         )}
       </div>
 
-      <SeletorFrequencia
-        tipo={tipoFrequencia}
-        aoMudarTipo={setTipoFrequencia}
-        dias={dias}
-        aoMudarDias={setDias}
-        vezes={vezes}
-        aoMudarVezes={setVezes}
-        aviso={avisoTodosOsDias(frequencia)}
-        erro={erros.frequencia}
-        idErro={`${id}-erro-frequencia`}
-      />
+      {/* Ao editar, a frequência só aparece nos hábitos de "dias da semana", e só para trocar os dias */}
+      {(!editando || diasAtuais !== null) && (
+        <SeletorFrequencia
+          tipo={tipoFrequencia}
+          aoMudarTipo={setTipoFrequencia}
+          dias={dias}
+          aoMudarDias={setDias}
+          vezes={vezes}
+          aoMudarVezes={setVezes}
+          quantidadeParaTrocar={diasAtuais ? new Set(diasAtuais).size : undefined}
+          aviso={editando ? '' : avisoTodosOsDias(frequencia)}
+          erro={erros.frequencia}
+          idErro={`${id}-erro-frequencia`}
+        />
+      )}
+
+      {apenasDescricao && (
+        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {`Este hábito já tem recorde (${formatarSequencia(recorde)}). `}
+          {diasAtuais !== null
+            ? 'Por isso só a descrição e os dias da semana podem ser editados.'
+            : 'Por isso só a descrição pode ser editada.'}
+        </p>
+      )}
 
       {erros.geral && (
         <p className={CLASSE_ERRO} role="alert">
@@ -195,7 +243,7 @@ export function FormularioNovoHabito({ aoSalvar, aoCancelar }: FormularioNovoHab
           Cancelar
         </button>
         <button type="submit" className={CLASSE_BTN_PRIMARIO} disabled={salvando}>
-          Salvar hábito
+          {editando ? 'Salvar alterações' : 'Salvar hábito'}
         </button>
       </div>
     </form>

@@ -1,7 +1,8 @@
 import type { ConclusaoHabito, Habito } from '../types/habito';
-import { buscarPorId, listarPorUsuario } from './habitos';
+import { atualizar as atualizarHabito, buscarPorId, excluir as excluirHabito, listarPorUsuario } from './habitos';
 import { getCompletionsByHabit, listarPorHabitos } from './conclusoesHabito';
 import { calcularSequencia, calcularDataRecorde } from '../rules/streak';
+import { montarAlteracoesDeEdicao, type DadosEdicao } from '../rules/habito';
 import type { ErroComCodigo } from './users';
 
 export interface SequenciaHabito {
@@ -46,4 +47,42 @@ export async function carregarHabitosDoUsuario(idUsuario: string): Promise<Habit
   const conclusoes = await listarPorHabitos(habitos.map((h) => h.id));
 
   return { habitos, conclusoes };
+}
+
+// Garante que o hábito existe e pertence ao usuário logado
+async function buscarHabitoDoUsuario(idUsuario: string, id: string): Promise<Habito> {
+  const habito = await buscarPorId(id);
+  if (!habito || habito.idUsuario !== idUsuario) {
+    throw new Error('Hábito não encontrado para este usuário.');
+  }
+  return habito;
+}
+
+// Edita nome, categoria, descrição e, nos hábitos de "dias da semana", os dias.
+// Busca o hábito e o recorde SALVOS, aplica as regras de rules/habito.ts e grava. A conferência não
+// usa o que a tela mostra, porque a tela pode estar desatualizada (ou ter sido adulterada).
+export async function editarHabitoDoUsuario(
+  idUsuario: string,
+  id: string,
+  dados: DadosEdicao,
+  chaveHoje: string
+): Promise<Habito> {
+  const habito = await buscarHabitoDoUsuario(idUsuario, id);
+  const conclusoes = await getCompletionsByHabit(id);
+  const datas = conclusoes.map((conclusao) => conclusao.data);
+  const recorde = calcularSequencia(habito.frequencia, datas, chaveHoje).maior;
+
+  // O que pode mudar (com ou sem recorde) e a troca de dias ficam em rules/habito.ts
+  const resultado = montarAlteracoesDeEdicao(habito, recorde, dados, chaveHoje);
+  if ('erro' in resultado) throw new Error(resultado.erro);
+
+  const atualizado = await atualizarHabito(id, resultado.alteracoes);
+  if (!atualizado) throw new Error('Hábito não encontrado.');
+  return atualizado;
+}
+
+// Exclusão real: apaga o hábito e, junto, as conclusões dele (ON DELETE CASCADE no banco)
+export async function excluirHabitoDoUsuario(idUsuario: string, id: string): Promise<void> {
+  await buscarHabitoDoUsuario(idUsuario, id);
+  await excluirHabito(id);
 }
