@@ -1,9 +1,6 @@
-// Ajudantes de DOM compartilhados entre as páginas e componentes.
-// Nada aqui usa innerHTML com dados do usuário: o texto sempre entra por textContent.
+// Catálogo de ícones da página Hábitos e do painel lateral. Cada valor é o conteúdo de um <svg>
+// de 24x24: o IconeSvg desenha pelo nome. O conteúdo vem desta constante, nunca de dados do usuário.
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-// Ícones (paths 24x24, estilo contorno)
 export const ICONES: Record<string, string> = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   chama: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
@@ -24,59 +21,3 @@ export const ICONES: Record<string, string> = {
   'seta-cima': '<path d="m6 15 6-6 6 6"/>',
   outros: '<circle cx="12" cy="12" r="9"/>',
 };
-
-// Ícone SVG. O conteúdo vem da constante ICONES (nunca de dados do usuário).
-export function svg(nomeIcone: string, classe = ''): SVGSVGElement {
-  const s = document.createElementNS(SVG_NS, 'svg');
-  s.setAttribute('viewBox', '0 0 24 24');
-  s.setAttribute('fill', 'none');
-  s.setAttribute('stroke', 'currentColor');
-  s.setAttribute('stroke-width', nomeIcone === 'check' ? '2.8' : '2');
-  s.setAttribute('stroke-linecap', 'round');
-  s.setAttribute('stroke-linejoin', 'round');
-  s.setAttribute('aria-hidden', 'true');
-  if (classe) s.setAttribute('class', classe);
-  s.innerHTML = ICONES[nomeIcone] ?? ICONES.outros;
-  return s;
-}
-
-export interface OpcoesElemento {
-  classe?: string;
-  texto?: string | null;
-  attrs?: Record<string, string>;
-}
-
-// Cria um elemento: el('h3', { classe, texto, attrs }, [filhos]). O texto entra por textContent.
-// O tipo devolvido acompanha a tag (el('button') é um HTMLButtonElement, el('a') um HTMLAnchorElement).
-// Filhos vazios (null/undefined/false) são ignorados, o que permite filhos opcionais.
-export function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  opts: OpcoesElemento = {},
-  filhos: Array<Node | null | undefined | false> = []
-): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (opts.classe) e.className = opts.classe;
-  if (opts.texto != null) e.textContent = opts.texto;
-  if (opts.attrs) {
-    for (const [k, v] of Object.entries(opts.attrs)) e.setAttribute(k, v);
-  }
-  for (const f of filhos) {
-    if (f) e.appendChild(f);
-  }
-  return e;
-}
-
-// Busca um elemento da página pelo id. Se ele não existir, o erro diz qual faltou
-// (assim o TypeScript não precisa tratar "null" em cada uso).
-export function obterPorId<T extends HTMLElement = HTMLElement>(id: string): T {
-  const e = document.getElementById(id);
-  if (!e) throw new Error(`Elemento #${id} não encontrado na página.`);
-  return e as T;
-}
-
-// Igual ao querySelector, mas lança erro claro quando o elemento não existe.
-export function selecionar<T extends Element = HTMLElement>(raiz: ParentNode, seletor: string): T {
-  const e = raiz.querySelector<T>(seletor);
-  if (!e) throw new Error(`Elemento "${seletor}" não encontrado.`);
-  return e;
-}

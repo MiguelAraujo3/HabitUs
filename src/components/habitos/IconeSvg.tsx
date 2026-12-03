@@ -1,5 +1,5 @@
-// Ícone SVG do catálogo ICONES (utils/dom.ts). O conteúdo vem dessa constante, nunca de dados do usuário.
-import { ICONES } from '../../utils/dom';
+// Ícone SVG do catálogo ICONES (icones.ts). O conteúdo vem dessa constante, nunca de dados do usuário.
+import { ICONES } from './icones';
 
 export function IconeSvg({ nome, className }: { nome: string; className?: string }) {
   return (
