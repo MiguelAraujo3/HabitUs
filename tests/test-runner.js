@@ -25,6 +25,8 @@ const { executarHabito } = await import('./unit/habito.test.js');
 const { executarGrupo } = await import('./unit/grupo.test.js');
 const { executarServicosGrupos } = await import('./unit/servicos-grupos.test.js');
 const { executarSincronizacao } = await import('./unit/sincronizacao.test.js');
+const { executarConvite } = await import('./unit/convite.test.js');
+const { executarServicosConvites } = await import('./unit/servicos-convites.test.js');
 
 console.log('========================================');
 console.log('TESTES DE REGRAS: SEQUÊNCIA E PONTOS');
@@ -61,6 +63,22 @@ console.log('========================================');
 console.log();
 
 erros += await executarSincronizacao();
+
+console.log();
+console.log('========================================');
+console.log('TESTES DE CONVITE: ESTADO DO CONVITE');
+console.log('========================================');
+console.log();
+
+erros += await executarConvite();
+
+console.log();
+console.log('========================================');
+console.log('TESTES DE SERVIÇOS: CONVITES');
+console.log('========================================');
+console.log();
+
+erros += await executarServicosConvites();
 
 console.log();
 console.log('========================================');
