@@ -98,6 +98,24 @@ export async function listar(): Promise<ConclusaoGrupo[]> {
   return linhas.map(linhaParaConclusaoGrupo);
 }
 
+export async function listarPorGrupoEUsuario(
+  idGrupo: string,
+  idUsuario: string,
+): Promise<ConclusaoGrupo[]> {
+  const { data, error } = await supabase
+    .from('conclusoes_grupo')
+    .select('*')
+    .eq('id_grupo', idGrupo)
+    .eq('id_usuario', idUsuario);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const linhas = (data ?? []) as ConclusaoGrupoLinha[];
+  return linhas.map(linhaParaConclusaoGrupo);
+}
+
 export async function buscarPorId(id: string): Promise<ConclusaoGrupo | null> {
   const { data, error } = await supabase
     .from('conclusoes_grupo')

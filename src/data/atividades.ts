@@ -78,6 +78,20 @@ export async function listar(): Promise<Atividade[]> {
   return linhas.map(linhaParaAtividade);
 }
 
+export async function listarPorGrupo(idGrupo: string): Promise<Atividade[]> {
+  const { data, error } = await supabase
+    .from('atividades')
+    .select('*')
+    .eq('id_grupo', idGrupo);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const linhas = (data ?? []) as AtividadeLinha[];
+  return linhas.map(linhaParaAtividade);
+}
+
 export async function buscarPorId(id: string): Promise<Atividade | null> {
   const { data, error } = await supabase
     .from('atividades')
