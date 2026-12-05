@@ -14,6 +14,13 @@ export interface Usuario {
   createdAt: string;
 }
 
+export interface UsuarioBusca {
+  id: string;
+  name: string;
+  username: string;
+  profileDescription: string;
+}
+
 export interface ErroComCodigo extends Error {
   code?: string;
 }
@@ -84,6 +91,34 @@ export async function getUserById(userId: string): Promise<Usuario | null> {
   const usuarios = lerLista<Usuario>('usuarios');
 
   return usuarios.find((usuario) => usuario.id === userId) || null;
+}
+
+export async function buscarUsuarios(termo: string): Promise<UsuarioBusca[]> {
+  const limpo = termo.trim().replace(/^@+/, '').toLowerCase();
+  if (!limpo) {
+    return [];
+  }
+
+  const usuarios = lerLista<Usuario>('usuarios');
+
+  return usuarios
+    .filter((usuario) => {
+      const username = usuario.username.toLowerCase();
+      const nome = usuario.name.toLowerCase();
+      return username.includes(limpo) || nome.includes(limpo);
+    })
+    .sort((a, b) => {
+      const aPrefixo = a.username.toLowerCase().startsWith(limpo) ? 0 : 1;
+      const bPrefixo = b.username.toLowerCase().startsWith(limpo) ? 0 : 1;
+      if (aPrefixo !== bPrefixo) return aPrefixo - bPrefixo;
+      return a.username.localeCompare(b.username);
+    })
+    .map((usuario) => ({
+      id: usuario.id,
+      name: usuario.name,
+      username: usuario.username,
+      profileDescription: usuario.profileDescription,
+    }));
 }
 
 export async function updateUser(id: string, data: DadosPerfil): Promise<Usuario> {
