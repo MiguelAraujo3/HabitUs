@@ -130,6 +130,24 @@ export async function buscarPorId(id: string): Promise<Grupo | null> {
   return linhaParaGrupo(data as GrupoLinha);
 }
 
+export async function buscarPorCodigo(codigo: string): Promise<Grupo | null> {
+  const { data, error } = await supabase
+    .from('grupos')
+    .select('*')
+    .eq('codigo_convite', codigo)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return linhaParaGrupo(data as GrupoLinha);
+}
+
 export async function atualizar(
   id: string,
   dados: Partial<Omit<Grupo, 'id'>>

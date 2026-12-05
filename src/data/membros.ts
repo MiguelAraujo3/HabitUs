@@ -102,6 +102,28 @@ export async function buscarPorId(id: string): Promise<Membro | null> {
   return linhaParaMembro(data as MembroLinha);
 }
 
+export async function buscarPorGrupoEUsuario(
+  idGrupo: string,
+  idUsuario: string
+): Promise<Membro | null> {
+  const { data, error } = await supabase
+    .from('membros')
+    .select('*')
+    .eq('id_grupo', idGrupo)
+    .eq('id_usuario', idUsuario)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return linhaParaMembro(data as MembroLinha);
+}
+
 export async function atualizar(
   id: string,
   dados: Partial<Omit<Membro, 'id'>>
