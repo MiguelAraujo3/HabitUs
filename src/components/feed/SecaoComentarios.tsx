@@ -88,7 +88,7 @@ export function SecaoComentarios({
                 key={comentario.id}
                 className="flex items-start gap-2.5 rounded-lg bg-gray-50 p-2.5"
               >
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-800">
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-800">
                   {obterIniciais(comentario.autor)}
                 </div>
 
@@ -113,7 +113,7 @@ export function SecaoComentarios({
                     )}
                   </div>
 
-                  <p className="text-xs break-words text-gray-800">{comentario.texto}</p>
+                  <p className="text-xs wrap-break-word text-gray-800">{comentario.texto}</p>
 
                   {podeExcluir && emConfirmacao && (
                     <div className="mt-1.5 flex items-center gap-2 rounded-md bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700">

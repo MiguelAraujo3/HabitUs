@@ -103,7 +103,7 @@ export function CartaoPostagem({
   return (
     <li className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-800">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-800">
           {obterIniciais(postagem.autor)}
         </div>
 
@@ -213,7 +213,7 @@ export function CartaoPostagem({
           </div>
         </form>
       ) : (
-        <p className="text-sm whitespace-pre-wrap break-words">{postagem.texto}</p>
+        <p className="text-sm whitespace-pre-wrap wrap-break-word">{postagem.texto}</p>
       )}
 
       {postagem.imagem && (
