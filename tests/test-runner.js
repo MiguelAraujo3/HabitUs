@@ -27,6 +27,8 @@ const { executarServicosGrupos } = await import('./unit/servicos-grupos.test.js'
 const { executarSincronizacao } = await import('./unit/sincronizacao.test.js');
 const { executarConvite } = await import('./unit/convite.test.js');
 const { executarServicosConvites } = await import('./unit/servicos-convites.test.js');
+const { executarDonoGrupo } = await import('./unit/donoGrupo.test.js');
+const { executarServicosGruposDono } = await import('./unit/servicos-gruposDono.test.js');
 
 console.log('========================================');
 console.log('TESTES DE REGRAS: SEQUÊNCIA E PONTOS');
@@ -79,6 +81,22 @@ console.log('========================================');
 console.log();
 
 erros += await executarServicosConvites();
+
+console.log();
+console.log('========================================');
+console.log('TESTES DE DONO DO GRUPO E EDIÇÃO');
+console.log('========================================');
+console.log();
+
+erros += await executarDonoGrupo();
+
+console.log();
+console.log('========================================');
+console.log('TESTES DE SERVIÇOS: DONO DO GRUPO');
+console.log('========================================');
+console.log();
+
+erros += await executarServicosGruposDono();
 
 console.log();
 console.log('========================================');
