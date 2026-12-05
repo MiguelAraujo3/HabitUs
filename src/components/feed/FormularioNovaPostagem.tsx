@@ -43,7 +43,11 @@ export function FormularioNovaPostagem({
       aoVoltar();
     } catch (erro) {
       console.error(erro);
-      setErroEnvio('Não foi possível publicar. Tente novamente.');
+      const mensagem =
+        erro instanceof Error && erro.message.trim().length > 0
+          ? erro.message
+          : 'Não foi possível publicar. Tente novamente.';
+      setErroEnvio(mensagem);
     }
   }
 

@@ -41,8 +41,30 @@ CREATE INDEX IF NOT EXISTS idx_comentarios_id_postagem ON comentarios(id_postage
 CREATE INDEX IF NOT EXISTS idx_comentarios_id_usuario ON comentarios(id_usuario);
 CREATE INDEX IF NOT EXISTS idx_comentarios_data_hora ON comentarios(data_hora);
 
--- Permissões de acesso para a chave pública (anon e authenticated)
-ALTER TABLE postagens DISABLE ROW LEVEL SECURITY;
-ALTER TABLE curtidas DISABLE ROW LEVEL SECURITY;
-ALTER TABLE comentarios DISABLE ROW LEVEL SECURITY;
+-- Permissões de acesso e políticas RLS provisórias (enquanto o login ainda é local)
 GRANT ALL ON postagens, curtidas, comentarios TO anon, authenticated;
+
+ALTER TABLE postagens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE curtidas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE comentarios ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS postagens_provisorio_acesso_total ON postagens;
+CREATE POLICY postagens_provisorio_acesso_total ON postagens
+    FOR ALL
+    TO anon, authenticated
+    USING (true)
+    WITH CHECK (true);
+
+DROP POLICY IF EXISTS curtidas_provisorio_acesso_total ON curtidas;
+CREATE POLICY curtidas_provisorio_acesso_total ON curtidas
+    FOR ALL
+    TO anon, authenticated
+    USING (true)
+    WITH CHECK (true);
+
+DROP POLICY IF EXISTS comentarios_provisorio_acesso_total ON comentarios;
+CREATE POLICY comentarios_provisorio_acesso_total ON comentarios
+    FOR ALL
+    TO anon, authenticated
+    USING (true)
+    WITH CHECK (true);
