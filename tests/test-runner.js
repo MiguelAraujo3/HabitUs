@@ -82,6 +82,15 @@ erros += await executarServicosConvites();
 
 console.log();
 console.log('========================================');
+console.log('TESTES DE GRUPO: POSTAR CONCLUSÃO (#77-79)');
+console.log('========================================');
+console.log();
+
+const { executarConclusaoGrupo } = await import('./unit/conclusaoGrupo.test.js');
+erros += await executarConclusaoGrupo();
+
+console.log();
+console.log('========================================');
 console.log(erros === 0 ? 'TESTES CONCLUÃDOS COM SUCESSO' : `${erros} teste(s) falharam`);
 console.log('========================================');
 process.exit(erros > 0 ? 1 : 0);
