@@ -13,6 +13,9 @@ import { AbasGrupo, type OpcaoAbaGrupo } from './AbasGrupo';
 import { CabecalhoPagina } from './CabecalhoPagina';
 import { EstadoVazio } from './EstadoVazio';
 import { Icone } from './Icone';
+import { PainelAtividades } from './PainelAtividades';
+import { PainelMembros } from './PainelMembros';
+import { PainelRanking } from './PainelRanking';
 import { ResumoGrupo } from './ResumoGrupo';
 
 type AbaGrupo = 'feed' | 'ranking' | 'atividades' | 'membros';
@@ -195,9 +198,11 @@ export function TelaGrupo() {
 
       <div className="mt-3" role="tabpanel">
         {abaAtual === 'feed' && <EstadoVazio titulo="Em conversão" />}
-        {abaAtual === 'ranking' && <EstadoVazio titulo="Em conversão" />}
-        {abaAtual === 'atividades' && <EstadoVazio titulo="Em conversão" />}
-        {abaAtual === 'membros' && <EstadoVazio titulo="Em conversão" />}
+        {abaAtual === 'ranking' && <PainelRanking dados={dados} />}
+        {abaAtual === 'atividades' && <PainelAtividades atividades={dados.atividades} />}
+        {abaAtual === 'membros' && (
+          <PainelMembros dados={dados} aoRemover={() => {}} aoSair={() => {}} />
+        )}
       </div>
     </>
   );
