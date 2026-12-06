@@ -1,16 +1,11 @@
+import supabase from '../lib/supabase'
 import {
-  getUserByEmailOrUsername,
-  verifyPassword,
   getUserById,
   type Usuario,
   type ErroComCodigo,
 } from './users';
 
-import {
-  iniciarSessao,
-  obterSessao,
-  encerrarSessao,
-} from './session';
+import {  obterSessao,  encerrarSessao,} from './session';
 
 export interface PerfilPublico {
   id: string;
@@ -20,28 +15,41 @@ export interface PerfilPublico {
   profileDescription: string;
   createdAt: string;
 }
-
-export async function entrar(identifier: string, password: string): Promise<PerfilPublico> {
+function criarErro(mensagem: string, codigo: string): ErroComCodigo {
+  const erro: ErroComCodigo = new Error(mensagem);
+  erro.code = codigo;
+  return erro
+}
+export async function entrar(email: string, password: string): Promise<PerfilPublico> {
   if (
-    typeof identifier !== 'string' ||
-    !identifier.trim() ||
+    typeof email !== 'string' ||
+    !email.trim() ||
     typeof password !== 'string' ||
     !password
   ) {
-    const erro: ErroComCodigo = new Error('Informe o usuário ou e-mail e a senha.');
-    erro.code = 'VALIDATION_ERROR';
-    throw erro;
+    throw criarErro('Informe o usuário ou e-mail e a senha.', 'VALIDATION_ERROR');
   }
-  const usuario = await getUserByEmailOrUsername(identifier);
-  const senhaCorreta = await verifyPassword(usuario, password);
-  if (!senhaCorreta || !usuario) {
-    const erro: ErroComCodigo = new Error('Usuário ou senha incorretos.');
-    erro.code = 'UNAUTHORIZED';
-    throw erro;
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  if (error) {
+    if (error.code === 'invalid_credentials'){
+      throw criarErro('E-mail ou senha incorretos', 'UNAUTHORIZED');
+    }
+    if (error.code === 'email_not_confirmed') {
+      throw criarErro('Confirme seu e-mail antes de entrar.', 'UNAUTHORIZED');
+    }
+    throw criarErro(error.message, 'AUTH_ERROR');
   }
-  await iniciarSessao(usuario.id);
 
-  return perfilPublico(usuario);
+  const usuario = await getUserById(data.user.id);
+  if (!usuario) {
+    await encerrarSessao();
+    throw criarErro('Perfil não encontrado para esta conta.', 'NOT_FOUND');
+  }
+
+  return perfilPublico({...usuario, email: data.user.email ?? usuario.email })
 }
 
 function perfilPublico(usuario: Usuario): PerfilPublico {

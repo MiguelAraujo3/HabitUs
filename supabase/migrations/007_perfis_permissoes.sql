@@ -1,0 +1,1 @@
+grant select, update on public.perfis to authenticated;

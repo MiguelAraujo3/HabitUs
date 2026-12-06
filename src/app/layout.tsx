@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import '../styles/grupos.css';
 import { ProvedorAutenticacao } from '../contexts/AuthContext';
-
+import { ProtegerRotas } from '../components/ProtegerRotas';
 export const metadata: Metadata = {
   title: 'HabitUs',
   description: 'Acompanhamento de hábitos e grupos — HabitUs',
@@ -18,7 +18,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className="bg-brand-ice font-sans">
-        <ProvedorAutenticacao>{children}</ProvedorAutenticacao>
+        <ProvedorAutenticacao><ProtegerRotas>{children}</ProtegerRotas></ProvedorAutenticacao>
       </body>
     </html>
   );
