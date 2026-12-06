@@ -8,14 +8,16 @@ import {
 import {
   textoMembros, textoPeriodo, calcularPosicoes, montarLinkConvite, criarCaixaLink,
   criarLinhaRanking, criarLinhaAtividade, criarLinhaMembro, criarCartaoPostagem,
-  type DadosPostagemGrupo, type ComentarioConclusaoGrupo,
+  type DadosPostagemGrupo,
 } from '../components/grupos';
 import { icone } from '../components/icones';
-import { obterUsuarioAtual, getUserById } from '../data/index';
-import { carregarGrupoCompleto, type AtividadeGrupo, type PessoaGrupo } from '../data/consultasGrupos';
-import * as repoConclusoesGrupo from '../data/conclusoesGrupo';
-import * as repoCurtidas from '../data/curtidas';
-import * as repoComentarios from '../data/comentarios';
+import { obterUsuarioAtual } from '../data/index';
+import {
+  carregarConclusoesDoGrupo,
+  carregarGrupoCompleto,
+  type AtividadeGrupo,
+  type PessoaGrupo,
+} from '../data/consultasGrupos';
 import { formatarDia, type StatusPeriodo } from '../utils/periodo';
 // US22 / Task #83 — Encerramento: verificarEncerramento + grupoEncerrado + rankingFinal salvo.
 import { verificarEncerramento } from '../services/encerramentoGrupo';
@@ -715,69 +717,6 @@ export async function iniciarPaginaGrupo(): Promise<void> {
   }
 
   montarPagina();
-}
-
-// Conclusões reais do grupo (conclusoes_grupo) + curtidas/comentários; mapeia para DadosPostagemGrupo.
-async function carregarConclusoesDoGrupo(
-  grupo: GrupoInfo,
-  status: StatusPeriodo,
-  idUsuarioAtual: string | null,
-  usuarioAtual: { id: string; name: string; username: string } | null
-): Promise<DadosPostagemGrupo[]> {
-  if (status === 'nao-iniciado') return [];
-
-  try {
-    const todasConclusoes = await repoConclusoesGrupo.listar();
-    const doGrupo = todasConclusoes
-      .filter((c) => c.idGrupo === grupo.id)
-      .sort((a, b) => b.data.localeCompare(a.data));
-
-    return Promise.all(
-      doGrupo.map(async (conclusao) => {
-        const [autor, listaCurtidas, comentariosBrutos] = await Promise.all([
-          getUserById(conclusao.idUsuario),
-          repoCurtidas.listarPorConclusaoGrupo(conclusao.id),
-          repoComentarios.listarPorConclusaoGrupo(conclusao.id),
-        ]);
-
-        const atividade = grupo.atividades.find((a) => a.id === conclusao.idAtividade);
-        const listaComentarios: ComentarioConclusaoGrupo[] = await Promise.all(
-          comentariosBrutos.map(async (comentario) => {
-            const autorComentario = await getUserById(comentario.idUsuario);
-            return {
-              id: comentario.id,
-              nome: autorComentario?.name ?? 'Usuário',
-              usuario: autorComentario?.username ?? 'usuario',
-              texto: comentario.texto,
-              dataHora: comentario.dataHora,
-            };
-          })
-        );
-
-        return {
-          id: conclusao.id,
-          nome: autor?.name ?? 'Usuário',
-          usuario: autor?.username ?? 'usuario',
-          voce: idUsuarioAtual !== null && conclusao.idUsuario === idUsuarioAtual,
-          quando: formatarDia(conclusao.data),
-          grupo: grupo.nome,
-          atividade: atividade?.nome ?? 'Atividade',
-          pontos: atividade?.pontos ?? 0,
-          texto: conclusao.texto,
-          foto: conclusao.foto ?? undefined,
-          curtidas: listaCurtidas.length,
-          curtiu: idUsuarioAtual !== null && listaCurtidas.some((c) => c.idUsuario === idUsuarioAtual),
-          listaComentarios,
-          idUsuarioAtual: idUsuarioAtual ?? undefined,
-          usuarioAtual,
-          persistirNoBanco: true,
-        };
-      })
-    );
-  } catch (erro) {
-    console.error('Não foi possível carregar conclusões do grupo no Supabase:', erro);
-    return [];
-  }
 }
 
 // Mensagem amigável + volta para a lista (bordas: ?id ausente/inválido, grupo não encontrado).

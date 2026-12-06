@@ -160,7 +160,7 @@ export function montarLinkConvite(codigo: string): string {
   return montarLinkConvitePuro(codigo, baseUrl);
 }
 
-async function copiarTexto(texto: string): Promise<boolean> {
+export async function copiarTexto(texto: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(texto);
