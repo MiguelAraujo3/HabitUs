@@ -108,6 +108,16 @@ console.log();
 const { executarConclusaoGrupo } = await import('./unit/conclusaoGrupo.test.js');
 erros += await executarConclusaoGrupo();
 
+// US21 #81
+console.log();
+console.log('========================================');
+console.log('TESTES DE RANKING (#81)');
+console.log('========================================');
+console.log();
+
+const { executarRanking } = await import('./unit/ranking.test.js');
+erros += await executarRanking();
+
 console.log();
 console.log('========================================');
 console.log(erros === 0 ? 'TESTES CONCLUÍDOS COM SUCESSO' : `${erros} teste(s) falharam`);

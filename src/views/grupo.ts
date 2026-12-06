@@ -573,8 +573,8 @@ export async function iniciarPaginaGrupo(): Promise<void> {
       raiz.appendChild(criarElemento('p', 'mb-2 px-1 text-[17px] font-semibold', 'Ranking final'));
     }
     const lista = criarListaCaixa(undefined, 'ol');
-    // calcularPosicoes usa sort + map; posição só muda quando os pontos mudam
-    calcularPosicoes(GRUPO.pessoas).forEach((pessoa) => lista.appendChild(criarLinhaRanking(pessoa)));
+    // US21 #81: somarPontosPorMembro + ordenarRanking + atribuirPosicoes (denso) via renderizarRanking.
+    renderizarRanking(lista, rankingAtual());
     raiz.appendChild(lista);
     return raiz;
   }
@@ -670,6 +670,30 @@ export async function iniciarPaginaGrupo(): Promise<void> {
       console.error('Não foi possível atualizar o grupo sem recarregar:', erro);
     }
     montarPagina(abaAtual);
+  }
+
+  // US21 #81: ranking atual (PessoaGrupo já tem pontos) ordenado + empate denso.
+  function rankingAtual() {
+    return calcularPosicoes(GRUPO.pessoas);
+  }
+
+  // renderizarRanking(container, ranking): <ol>/linhas; reaproveita criarLinhaRanking; estado vazio.
+  function renderizarRanking(container: HTMLElement, ranking: Array<{ posicao: number; nome: string; usuario?: string; pontos: number; voce?: boolean }>): void {
+    container.replaceChildren();
+    if (ranking.length === 0) {
+      container.appendChild(criarVazio({ iconeNome: 'Users', titulo: 'Sem membros ou conclusões', texto: 'Ainda não há pontos para montar o ranking.' }));
+      return;
+    }
+    ranking.forEach((pessoa) =>
+      container.appendChild(
+        criarLinhaRanking({ posicao: pessoa.posicao, nome: pessoa.nome, usuario: pessoa.usuario ?? 'usuario', pontos: pessoa.pontos, voce: pessoa.voce })
+      )
+    );
+  }
+
+  // atualizarRanking(): recarrega + redesenha ranking (e resto) sem recarregar página. US20 pode chamar.
+  async function atualizarRanking(): Promise<void> {
+    await renderizar();
   }
 
   montarPagina();
