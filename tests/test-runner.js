@@ -116,7 +116,17 @@ console.log('========================================');
 console.log();
 
 const { executarRanking } = await import('./unit/ranking.test.js');
+const { executarEncerramento } = await import('./unit/encerramento.test.js');
 erros += await executarRanking();
+
+// US22 #83
+console.log();
+console.log('========================================');
+console.log('TESTES DE ENCERRAMENTO (#83)');
+console.log('========================================');
+console.log();
+
+erros += await executarEncerramento();
 
 console.log();
 console.log('========================================');
