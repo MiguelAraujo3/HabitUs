@@ -72,15 +72,21 @@ export function somarPontosPorMembro(
     return true; // sem idGrupo na conclusão: não descartar (chamador pode pré-filtrar)
   });
 
-  const base = membros.map((m) => ({ membroId: m.membroId, nome: m.nome, pontos: 0, usuario: m.usuario, voce: m.voce }));
-
   const porMembro = conclusoesFiltradas.reduce<Map<string, number>>((acc, c) => {
     const pontos = c.pontos ?? (c.idAtividade ? pontosPorAtividade.get(c.idAtividade) ?? 0 : 0);
     acc.set(c.idUsuario, (acc.get(c.idUsuario) ?? 0) + pontos);
     return acc;
   }, new Map<string, number>());
 
-  return base.map((m) => ({ ...m, pontos: (m.pontos ?? 0) + (porMembro.get(m.membroId) ?? 0) }));
+  // Usa a lista ORIGINAL `membros` (não reconstruir com pontos:0).
+  // pontos = pontos iniciais do membro (se houver) + soma das conclusões. Membro sem conclusão -> inicial ou 0.
+  return membros.map((m) => ({
+    membroId: m.membroId,
+    nome: m.nome,
+    pontos: (m.pontos ?? 0) + (porMembro.get(m.membroId) ?? 0),
+    usuario: m.usuario,
+    voce: m.voce,
+  }));
 }
 
 // ordenarRanking(lista) -> pontos desc. DESEMPATE DE EXIBIÇÃO por nome (alfabético pt-BR).
