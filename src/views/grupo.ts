@@ -17,6 +17,10 @@ import * as repoConclusoesGrupo from '../data/conclusoesGrupo';
 import * as repoCurtidas from '../data/curtidas';
 import * as repoComentarios from '../data/comentarios';
 import { formatarDia, type StatusPeriodo } from '../utils/periodo';
+// US20 / Task #77-79 — Postar conclusão com foto reduzida + regra de pontos + atualização sem recarregar.
+import { lerEreduzirImagem, validarFoto } from '../utils/imagem';
+import { podePostar } from '../rules/conclusaoGrupo';
+import { postarConclusao, mensagemErroConclusao } from '../services/conclusaoGrupo';
 
 // US19 / Task #74-75 — Tela do grupo.
 // Lê ?id= da URL, busca o grupo + atividades + membros + conclusões no Supabase,
@@ -123,15 +127,17 @@ export async function iniciarPaginaGrupo(): Promise<void> {
   const DONO_USUARIO = completo.donoUsername;
 
   // Conclusões (feed) reais do grupo + curtidas/comentários; mescla antes de renderizar.
-  const POSTAGENS = await carregarConclusoesDoGrupo(
+  let POSTAGENS = await carregarConclusoesDoGrupo(
     GRUPO,
     status,
     idUsuarioAtual,
     usuarioAtual ? { id: usuarioAtual.id, name: usuarioAtual.name, username: usuarioAtual.username } : null
   );
 
-  const meusPontos = GRUPO.pessoas.find((p) => p.voce)?.pontos ?? 0;
+  let meusPontos = GRUPO.pessoas.find((p) => p.voce)?.pontos ?? 0;
+  let conclusoesGrupo = completo.conclusoes;
   const ABAS = ['feed', 'ranking', 'atividades', 'membros'];
+  let abaAtual = 'feed';
 
   function emConstrucao(tarefa: string): void {
     mostrarToast(`Em construção · ${tarefa}`);
@@ -276,7 +282,7 @@ export async function iniciarPaginaGrupo(): Promise<void> {
   function abrirJanelaPostar(): void {
     abrirJanela('Postar conclusão', (fechar) => {
       let escolhida: string | null = null;
-      let temFoto = false;
+      let fotoDataUrl = '';
 
       const formulario = criarElemento('form', 'mt-4 space-y-5');
       formulario.noValidate = true;
@@ -334,7 +340,7 @@ export async function iniciarPaginaGrupo(): Promise<void> {
       const erroFoto = criarElemento('div');
       function desenharFoto(urlPrevia: string): void {
         areaFoto.replaceChildren();
-        temFoto = Boolean(urlPrevia);
+        fotoDataUrl = urlPrevia;
         if (urlPrevia) {
           const caixa = criarElemento('div', 'relative overflow-hidden rounded-[14px] bg-surface-2');
           const imagem = criarElemento('img', 'aspect-[4/3] w-full object-cover');
@@ -361,7 +367,25 @@ export async function iniciarPaginaGrupo(): Promise<void> {
       }
       entradaFoto.addEventListener('change', () => {
         const arquivo = entradaFoto.files?.[0];
-        desenharFoto(arquivo ? URL.createObjectURL(arquivo) : '');
+        erroFoto.replaceChildren();
+        if (!arquivo) {
+          desenharFoto('');
+          return;
+        }
+        const validacao = validarFoto(arquivo);
+        if (!validacao.ok) {
+          desenharFoto('');
+          erroFoto.appendChild(criarResumoErros([validacao.motivo]) ?? document.createTextNode(validacao.motivo));
+          return;
+        }
+        // Task #77: FileReader + canvas -> data URL reduzida (JPEG ~800px/0.7).
+        void lerEreduzirImagem(arquivo)
+          .then((dataUrlReduzida) => desenharFoto(dataUrlReduzida))
+          .catch((erro: unknown) => {
+            desenharFoto('');
+            const msg = erro instanceof Error ? erro.message : 'Não foi possível ler a imagem.';
+            erroFoto.appendChild(criarResumoErros([msg]) ?? document.createTextNode(msg));
+          });
       });
       desenharFoto('');
       [entradaFoto, areaFoto, erroFoto].forEach((no) => blocoFoto.appendChild(no));
@@ -392,21 +416,63 @@ export async function iniciarPaginaGrupo(): Promise<void> {
 
       formulario.addEventListener('submit', (evento) => {
         evento.preventDefault();
-        const erros: string[] = [];
-        if (!escolhida) {
-          erros.push('Escolha a atividade que você concluiu.');
-        }
-        if (!temFoto) {
-          erros.push('A foto é obrigatória para postar a conclusão.');
-        }
-        resumo.replaceChildren();
-        const caixa = criarResumoErros(erros);
-        if (caixa) {
-          resumo.appendChild(caixa);
-          return;
-        }
-        fechar();
-        emConstrucao('S1-42');
+        void (async () => {
+          const erros: string[] = [];
+          if (!escolhida) {
+            erros.push('Escolha a atividade que você concluiu.');
+          }
+          if (!fotoDataUrl) {
+            erros.push('Foto não anexada (obrigatória).');
+          }
+
+          const atividade = GRUPO.atividades.find((a) => a.id === escolhida);
+          // Regra #79: usuário + atividade + agora + conclusões + período do grupo.
+          const check = podePostar(
+            idUsuarioAtual ? { id: idUsuarioAtual } : null,
+            atividade ? { id: atividade.id, pontos: atividade.pontos, idGrupo: GRUPO.id } : null,
+            new Date(),
+            conclusoesGrupo,
+            { dataInicio: GRUPO.dataInicio, dataFim: GRUPO.dataFim }
+          );
+          if (escolhida && !check.permitido && check.motivo) {
+            erros.push(check.motivo);
+          }
+
+          resumo.replaceChildren();
+          const caixa = criarResumoErros(erros);
+          if (caixa) {
+            resumo.appendChild(caixa);
+            return;
+          }
+          if (!atividade || !idUsuarioAtual || !fotoDataUrl) return;
+
+          const botao = formulario.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+          if (botao) botao.disabled = true;
+          try {
+            await postarConclusao(
+              { id: idUsuarioAtual },
+              { id: atividade.id, pontos: atividade.pontos, idGrupo: GRUPO.id },
+              new Date(),
+              {
+                idGrupo: GRUPO.id,
+                idAtividade: atividade.id,
+                foto: fotoDataUrl, // data URL reduzida (Task #77)
+                texto: (texto as HTMLTextAreaElement).value, // opcional
+              },
+              conclusoesGrupo,
+              { dataInicio: GRUPO.dataInicio, dataFim: GRUPO.dataFim }
+            );
+            fechar();
+            mostrarToast(`Conclusão postada! +${atividade.pontos} pts`);
+            await renderizar(); // ponto conta na hora; ranking + feed sem recarregar
+          } catch (erro) {
+            resumo.replaceChildren();
+            const msg = mensagemErroConclusao(erro);
+            resumo.appendChild(criarResumoErros([msg]) ?? document.createTextNode(msg));
+          } finally {
+            if (botao) botao.disabled = false;
+          }
+        })();
       });
 
       desenharAtividades();
@@ -485,12 +551,12 @@ export async function iniciarPaginaGrupo(): Promise<void> {
 
   function criarPainelFeed(): HTMLDivElement {
     if (POSTAGENS.length === 0) {
-      const podePostar = !encerrado && status === 'andamento';
+      const podePostarAqui = !encerrado && status === 'andamento';
       return criarVazio({
         iconeNome: 'Camera',
         titulo: 'Nenhuma conclusão ainda',
         texto: encerrado ? 'Este grupo encerrou sem conclusões publicadas.' : 'Seja a primeira pessoa a postar uma conclusão.',
-        acao: podePostar ? criarBotaoPostar('') : undefined,
+        acao: podePostarAqui ? criarBotaoPostar('') : undefined,
       });
     }
     const lista = criarElemento('div', 'space-y-3');
@@ -544,7 +610,7 @@ export async function iniciarPaginaGrupo(): Promise<void> {
     membros: criarPainelMembros,
   };
 
-  function montarPagina(): void {
+  function montarPagina(abaInicialParam?: string): void {
     conteudo!.replaceChildren();
     document.title = `${GRUPO.nome} - HabitUs`;
 
@@ -559,6 +625,7 @@ export async function iniciarPaginaGrupo(): Promise<void> {
     painel.setAttribute('role', 'tabpanel');
 
     function mostrarAba(aba: string): void {
+      abaAtual = aba;
       painel.replaceChildren(PAINEIS[aba]());
       // A aba fica na URL (?aba=ranking), sem criar uma entrada nova no histórico
       const url = new URL(window.location.href);
@@ -567,7 +634,7 @@ export async function iniciarPaginaGrupo(): Promise<void> {
     }
 
     const pedida = parametros.get('aba') ?? '';
-    const abaInicial = ABAS.includes(pedida) ? pedida : 'feed';
+    const abaInicial = abaInicialParam ?? (ABAS.includes(pedida) ? pedida : 'feed');
 
     const fixa = criarElemento('div', 'sticky top-14 z-10 -mx-4 bg-bg/92 px-4 py-2 backdrop-blur-lg md:mx-0');
     fixa.appendChild(criarAbas({
@@ -585,6 +652,24 @@ export async function iniciarPaginaGrupo(): Promise<void> {
     conteudo!.appendChild(fixa);
     conteudo!.appendChild(painel);
     mostrarAba(abaInicial);
+  }
+
+  // US20: recarrega dados reais + re-renderiza ranking/feed SEM recarregar a página.
+  async function renderizar(): Promise<void> {
+    const usuarioAtualObj = usuarioAtual ? { id: usuarioAtual.id, name: usuarioAtual.name, username: usuarioAtual.username } : null;
+    try {
+      const novo = await carregarGrupoCompleto(GRUPO.id, idUsuarioAtual);
+      if (novo) {
+        GRUPO.pessoas = novo.pessoas;
+        GRUPO.atividades = novo.atividades;
+        conclusoesGrupo = novo.conclusoes;
+        meusPontos = GRUPO.pessoas.find((p) => p.voce)?.pontos ?? 0;
+        POSTAGENS = await carregarConclusoesDoGrupo(GRUPO, status, idUsuarioAtual, usuarioAtualObj);
+      }
+    } catch (erro) {
+      console.error('Não foi possível atualizar o grupo sem recarregar:', erro);
+    }
+    montarPagina(abaAtual);
   }
 
   montarPagina();

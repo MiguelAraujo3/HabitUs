@@ -84,6 +84,7 @@ erros += await executarServicosConvites();
 
 console.log();
 console.log('========================================');
+
 console.log('TESTES DE DONO DO GRUPO E EDIÇÃO');
 console.log('========================================');
 console.log();
@@ -97,6 +98,15 @@ console.log('========================================');
 console.log();
 
 erros += await executarServicosGruposDono();
+
+console.log();
+console.log('========================================');
+console.log('TESTES DE GRUPO: POSTAR CONCLUS�O (#77-79)');
+console.log('========================================');
+console.log();
+
+const { executarConclusaoGrupo } = await import('./unit/conclusaoGrupo.test.js');
+erros += await executarConclusaoGrupo();
 
 console.log();
 console.log('========================================');
