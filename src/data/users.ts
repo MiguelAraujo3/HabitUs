@@ -60,61 +60,119 @@ export async function createUser(userData: DadosCadastro): Promise<Usuario> {
     password: userData.password,
   };
 
+  // 1. Validação dos dados
   const mensagem = validarCadastro(dados);
+
   if (mensagem) {
     throw criarErro(mensagem, 'VALIDATION_ERROR');
   }
-  const { data: livre, error: erroDisponibilidade } = await supabase.rpc('username_disponivel', {
-    p_username: dados.username,
-  });
-  if (erroDisponibilidade) throw erroDoBanco(erroDisponibilidade, 'verificar o nome de usuário');
-  if (!livre) {
-    throw criarErro('Esse nome de usuário já está cadastrado.', 'ALREADY_EXISTS');
+
+  // 2. Verifica se o username está disponível
+  const { data: livre, error: erroDisponibilidade } =
+    await supabase.rpc('username_disponivel', {
+      p_username: dados.username,
+    });
+
+  if (erroDisponibilidade) {
+    throw erroDoBanco(
+      erroDisponibilidade,
+      'verificar o nome de usuário'
+    );
   }
 
+  if (!livre) {
+    throw criarErro(
+      'Esse nome de usuário já está cadastrado.',
+      'ALREADY_EXISTS'
+    );
+  }
+
+  // 3. Cria a conta no Supabase Auth
   const { data, error } = await supabase.auth.signUp({
     email: dados.email!,
     password: dados.password!,
-    options: {data: {name: dados.name, username: dados.username } },
+    options: {
+      data: {
+        name: dados.name,
+        username: dados.username,
+      },
+    },
   });
 
+  // 4. Tratamento de erros
   if (error) {
-    if (error.code === 'user_already_exists' || /already registered/i.test(error.message)) {
-      throw criarErro('Esse e-mail já está cadastrado', 'ALREADY_EXISTS');
+    if (
+      error.code === 'user_already_exists' ||
+      /already registered/i.test(error.message)
+    ) {
+      throw criarErro(
+        'Esse e-mail já está cadastrado.',
+        'ALREADY_EXISTS'
+      );
     }
-    throw criarErro(error.message, 'AUTH_ERROR');
+
+    if (error.code === '23505') {
+      throw criarErro(
+        'Esse nome de usuário já está cadastrado.',
+        'ALREADY_EXISTS'
+      );
+    }
+
+    throw criarErro(
+      'Não foi possível criar a conta. Tente novamente.',
+      'AUTH_ERROR'
+    );
   }
 
+  // 5. Verifica se o usuário foi criado
   const user = data.user;
+
   if (!user || user.identities?.length === 0) {
-    throw criarErro('Esse e-mail já está cadastrado.', 'ALREADY_EXISTS');
+    throw criarErro(
+      'Não foi possível criar a conta.',
+      'ALREADY_EXISTS'
+    );
   }
 
-  return { 
-    id: user.id, 
+  // 6. Retorna os dados do usuário
+  return {
+    id: user.id,
     name: dados.name!,
     username: dados.username!,
     email: dados.email!,
     profileDescription: '',
     createdAt: user.created_at,
-  }
+  };
 }
 
-export async function getUserById(userId: string): Promise<Usuario | null> {
+export async function getUserById(
+  userId: string,
+  emailDaSessao?: string | null
+): Promise<Usuario | null> {
   const { data, error } = await supabase
-  .from('perfis')
-  .select(COLUNAS_PERFIL)
-  .eq('id', userId)
-  .maybeSingle();
+    .from('perfis')
+    .select(COLUNAS_PERFIL)
+    .eq('id', userId)
+    .maybeSingle();
 
   if (error) throw erroDoBanco(error, 'buscar o usuário');
   if (!data) return null;
-  const { data: sessao } = await supabase.auth.getSession();
-  const email = sessao.session?.user.id === userId ? (sessao.session.user.email ?? '') : '';
+
+  let email = emailDaSessao ?? '';
+
+  if (emailDaSessao === undefined) {
+    const { data: dadosSessao, error: erroSessao } =
+      await supabase.auth.getSession();
+
+    if (erroSessao) throw erroSessao;
+
+    if (dadosSessao.session?.user.id === userId) {
+      email = dadosSessao.session.user.email ?? '';
+    }
+  }
 
   return linhaParaUsuario(data as LinhaPerfil, email);
 }
-
 export async function updateUser(id: string, data: DadosPerfil): Promise<Usuario> {
   const usuario = await getUserById(id);
   if (!usuario) {

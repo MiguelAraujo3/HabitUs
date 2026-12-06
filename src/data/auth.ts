@@ -5,7 +5,7 @@ import {
   type ErroComCodigo,
 } from './users';
 
-import {  obterSessao,  encerrarSessao,} from './session';
+import {  obterSessao,  encerrarSessao, type SessaoUsuario } from './session';
 
 export interface PerfilPublico {
   id: string;
@@ -63,19 +63,23 @@ function perfilPublico(usuario: Usuario): PerfilPublico {
   };
 }
 
-export async function obterUsuarioAtual(): Promise<PerfilPublico | null> {
-  const sessao = await obterSessao();
+export async function obterUsuarioAtual(
+  sessaoRecebida?: SessaoUsuario | null
+): Promise<PerfilPublico | null> {
+  const sessao =
+    sessaoRecebida === undefined ? await obterSessao() : sessaoRecebida;
 
-  if (!sessao) {
-    return null;
-  }
+  if (!sessao) return null;
 
-  const usuario = await getUserById(sessao.userId);
+  const usuario = await getUserById(sessao.userId, sessao.email);
 
   if (!usuario) {
     await encerrarSessao();
     return null;
   }
 
-  return perfilPublico(usuario);
+  return perfilPublico({
+    ...usuario,
+    email: sessao.email ?? usuario.email,
+  });
 }

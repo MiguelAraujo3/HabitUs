@@ -97,27 +97,29 @@ function FormCadastro({ onSucesso, onTrocar }: PropsForm) {
   } = useForm<DadosCadastro>({ resolver: zodResolver(schemaCadastro) });
   const [erro, setErro] = useState<string | null>(null);
 
-  async function enviar(dados: DadosCadastro) {
-    setErro(null);
-    let contaCriada = false;
-    try {
-      const usuario = await createUser({
-        name: dados.name,
-        username: dados.username,
-        email: dados.email,
-        password: dados.password,
-      });
-      contaCriada = true;
-      await entrar(usuario.email, dados.password);
-      await onSucesso();
-    } catch (e) {
-      setErro(
-        contaCriada
-          ? 'Conta criada, mas não foi possível entrar. Acesse pelo formulário de login.'
-          : mensagemDeErro(e, ['VALIDATION_ERROR', 'ALREADY_EXISTS'], 'Não foi possível cadastrar. Tente novamente.'),
-      );
-    }
-  }
+      async function enviar(dados: DadosCadastro) {
+      setErro(null);
+
+      try {
+        await createUser({
+          name: dados.name,
+          username: dados.username,
+          email: dados.email,
+          password: dados.password,
+        });
+
+        await onSucesso();
+
+        } catch (e) {
+        setErro(
+          mensagemDeErro(
+            e,
+            ['VALIDATION_ERROR', 'ALREADY_EXISTS'],
+            'Não foi possível cadastrar. Tente novamente.'
+          )
+        );
+        }
+        }
 
   const campos = [
     { id: 'name', rotulo: 'Nome:', tipo: 'text', placeholder: 'O seu nome completo' },

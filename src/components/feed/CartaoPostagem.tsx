@@ -22,6 +22,8 @@ export interface CartaoPostagemProps {
   aoExcluir: (idPostagem: string) => Promise<void>;
   aoComentar: (idPostagem: string, texto: string) => Promise<void>;
   aoExcluirComentario: (idPostagem: string, idComentario: string) => Promise<void>;
+  permitirExcluirPostagem?: boolean;
+  permitirExcluirComentario?: boolean;
 }
 
 export function CartaoPostagem({
@@ -32,6 +34,8 @@ export function CartaoPostagem({
   aoExcluir,
   aoComentar,
   aoExcluirComentario,
+  permitirExcluirPostagem = true,
+  permitirExcluirComentario = true,
 }: CartaoPostagemProps) {
   const [editando, setEditando] = useState(false);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
@@ -125,23 +129,25 @@ export function CartaoPostagem({
               <Icone nome="Pencil" tamanho={14} />
               <span>Editar</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setErroAcao(null);
-                setConfirmandoExclusao((atual) => !atual);
-              }}
-              aria-label="Excluir postagem"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-red-50 hover:text-red-600"
-            >
-              <Icone nome="Trash2" tamanho={14} />
-              <span>Excluir</span>
-            </button>
+            {permitirExcluirPostagem && (
+              <button
+                type="button"
+                onClick={() => {
+                  setErroAcao(null);
+                  setConfirmandoExclusao((atual) => !atual);
+                }}
+                aria-label="Excluir postagem"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-red-50 hover:text-red-600"
+              >
+                <Icone nome="Trash2" tamanho={14} />
+                <span>Excluir</span>
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {ehAutor && confirmandoExclusao && (
+      {ehAutor && permitirExcluirPostagem && confirmandoExclusao && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
           <span>
             Excluir esta postagem? Curtidas e comentários vinculados também serão removidos.
@@ -270,6 +276,7 @@ export function CartaoPostagem({
           comentarios={postagem.comentarios}
           idUsuarioAtual={idUsuarioAtual}
           idAutorPostagem={postagem.idUsuario}
+          permitirExcluir={permitirExcluirComentario}
           aoAdicionar={(texto) => aoComentar(postagem.id, texto)}
           aoExcluir={(idComentario) => aoExcluirComentario(postagem.id, idComentario)}
         />
