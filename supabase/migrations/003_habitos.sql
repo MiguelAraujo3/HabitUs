@@ -115,53 +115,30 @@ CREATE TABLE IF NOT EXISTS conclusoes_habito (
 
 CREATE INDEX IF NOT EXISTS idx_conclusoes_habito_data ON conclusoes_habito(data);
 
--- 3. Permissões (RLS)
--- O RLS fica LIGADO. Como o login do app é local (não usa o Supabase Auth), o banco ainda não
--- sabe quem é o usuário e não dá para restringir cada hábito ao dono.
---
--- POLICIES PROVISÓRIAS (decisão da equipe, enquanto o desenvolvimento não termina): liberam
--- ler, criar, editar e excluir para quem usa a chave pública (anon) ou está logado no Supabase
--- (authenticated). É o mesmo acesso que as tabelas da 001 já têm (sem RLS). ATENÇÃO: qualquer
--- pessoa com a chave pública do app consegue ler, alterar e apagar os hábitos de TODOS os usuários.
--- Não use estas policies em produção com dados reais.
-ALTER TABLE habitos ENABLE ROW LEVEL SECURITY;
-ALTER TABLE conclusoes_habito ENABLE ROW LEVEL SECURITY;
+-- Migração 003: RLS definitiva dos hábitos (cada usuário só enxerga e mexe nos próprios)
+-- Substitui as policies provisórias da 003, agora que o login é do Supabase Auth.
+-- Pressupõe habitos.id_usuario = id do usuário no Supabase Auth (auth.users.id) em texto,
+-- que é o que o app grava (usuario.id vem da sessão do Supabase).
 
 DROP POLICY IF EXISTS habitos_provisorio_acesso_total ON habitos;
-CREATE POLICY habitos_provisorio_acesso_total ON habitos
-    FOR ALL
-    TO anon, authenticated
-    USING (true)
-    WITH CHECK (true);
-
 DROP POLICY IF EXISTS conclusoes_habito_provisorio_acesso_total ON conclusoes_habito;
-CREATE POLICY conclusoes_habito_provisorio_acesso_total ON conclusoes_habito
-    FOR ALL
-    TO anon, authenticated
-    USING (true)
-    WITH CHECK (true);
 
--- Quando o login migrar para o Supabase Auth: apague as policies provisórias e crie as definitivas
--- (cada usuário só enxerga e mexe nos próprios hábitos). Modelo previsto, que pressupõe
--- id_usuario = id do usuário no Supabase Auth, convertido para texto:
---
--- DROP POLICY habitos_provisorio_acesso_total ON habitos;
--- DROP POLICY conclusoes_habito_provisorio_acesso_total ON conclusoes_habito;
---
--- CREATE POLICY habitos_do_dono ON habitos
---     FOR ALL
---     TO authenticated
---     USING (id_usuario = auth.uid()::text)
---     WITH CHECK (id_usuario = auth.uid()::text);
---
--- CREATE POLICY conclusoes_habito_do_dono ON conclusoes_habito
---     FOR ALL
---     TO authenticated
---     USING (EXISTS (
---         SELECT 1 FROM habitos h
---         WHERE h.id = conclusoes_habito.id_habito AND h.id_usuario = auth.uid()::text
---     ))
---     WITH CHECK (EXISTS (
---         SELECT 1 FROM habitos h
---         WHERE h.id = conclusoes_habito.id_habito AND h.id_usuario = auth.uid()::text
---     ));
+DROP POLICY IF EXISTS habitos_do_dono ON habitos;
+CREATE POLICY habitos_do_dono ON habitos
+    FOR ALL
+    TO authenticated
+    USING (id_usuario = auth.uid()::text)
+    WITH CHECK (id_usuario = auth.uid()::text);
+
+DROP POLICY IF EXISTS conclusoes_habito_do_dono ON conclusoes_habito;
+CREATE POLICY conclusoes_habito_do_dono ON conclusoes_habito
+    FOR ALL
+    TO authenticated
+    USING (EXISTS (
+        SELECT 1 FROM habitos h
+        WHERE h.id = conclusoes_habito.id_habito AND h.id_usuario = auth.uid()::text
+    ))
+    WITH CHECK (EXISTS (
+        SELECT 1 FROM habitos h
+        WHERE h.id = conclusoes_habito.id_habito AND h.id_usuario = auth.uid()::text
+    ));

@@ -24,6 +24,7 @@ export interface AtividadeParaPontuar {
 export interface PeriodoAtividade {
   dataInicio?: string | null; // do GRUPO (repo tem só no grupo)
   dataFim?: string | null;
+  encerrado?: boolean | null; // US22: grupo já encerrado -> bloqueia
 }
 
 export type CodigoPodePostar =
@@ -91,6 +92,10 @@ export function podePostar(
   // Não postar antes do início
   if (inicio && hoje < inicio) {
     return { permitido: false, motivo: 'Atividade ainda não começou.', codigo: 'ATIVIDADE_NAO_COMECOU' };
+  }
+  // US22: grupo já encerrado -> "Este desafio já foi encerrado"
+  if (periodo?.encerrado || (atividade as { encerrado?: boolean }).encerrado) {
+    return { permitido: false, motivo: 'Este desafio já foi encerrado', codigo: 'ATIVIDADE_TERMINOU' };
   }
   // Não postar depois do fim
   if (fim && hoje > fim) {

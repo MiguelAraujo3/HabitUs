@@ -10,6 +10,7 @@ import { getUserById } from './users';
 import { calcularPosicoes } from '../rules/ranking';
 import { calcularPontos } from '../rules/streak';
 import { statusDoPeriodo, type StatusPeriodo } from '../utils/periodo';
+import { grupoEncerrado } from '../rules/encerramento';
 import { hoje, paraChave } from '../utils/datas';
 
 // Pessoa do grupo com pontos; "voce"/"dono" facilitam a UI. "posicao" é preenchida no ranking.
@@ -122,7 +123,15 @@ export async function listarMeusGrupos(idUsuario: string | null): Promise<MeuGru
       .map((m) => m.idGrupo)
   );
 
-  const meusGrupos = grupos.filter((g) => meusIds.has(g.id));
+  let meusGrupos = grupos.filter((g) => meusIds.has(g.id));
+
+  // US22: sem servidor/eventos -> verificar encerramento ao abrir a lista (data final passou -> encerrarGrupo, idempotente).
+  try {
+    const { verificarEncerramento } = await import('../services/encerramentoGrupo');
+    meusGrupos = await Promise.all(meusGrupos.map((g) => verificarEncerramento(g)));
+  } catch (erro) {
+    console.error('Não foi possível verificar encerramento dos grupos:', erro);
+  }
 
   const cartas = await Promise.all(
     meusGrupos.map(async (grupo): Promise<MeuGrupo> => {
@@ -140,7 +149,7 @@ export async function listarMeusGrupos(idUsuario: string | null): Promise<MeuGru
         dataFim: grupo.dataFim,
         quantidadeMembros: membrosGrupo.filter((m) => !m.bloqueado).length,
         minhaPosicao: posicaoDaPessoa(pessoas, idUsuario),
-        status: grupo.encerrado ? 'encerrado' : statusDoPeriodo(grupo.dataInicio, grupo.dataFim),
+        status: grupoEncerrado(grupo) ? 'encerrado' : statusDoPeriodo(grupo.dataInicio, grupo.dataFim),
       };
     })
   );
@@ -194,6 +203,6 @@ export async function carregarGrupoCompleto(
       idUsuarioAtual !== null && membrosAtivos.some((m) => m.idUsuario === idUsuarioAtual),
     donoUsername: dono.usuario,
     donoNome: dono.nome,
-    status: grupo.encerrado ? 'encerrado' : statusDoPeriodo(grupo.dataInicio, grupo.dataFim),
+    status: grupoEncerrado(grupo) ? 'encerrado' : statusDoPeriodo(grupo.dataInicio, grupo.dataFim),
   };
 }

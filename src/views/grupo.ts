@@ -17,6 +17,10 @@ import * as repoConclusoesGrupo from '../data/conclusoesGrupo';
 import * as repoCurtidas from '../data/curtidas';
 import * as repoComentarios from '../data/comentarios';
 import { formatarDia, type StatusPeriodo } from '../utils/periodo';
+// US22 / Task #83 — Encerramento: verificarEncerramento + grupoEncerrado + rankingFinal salvo.
+import { verificarEncerramento } from '../services/encerramentoGrupo';
+import { grupoEncerrado } from '../rules/encerramento';
+import { MSG_DESAFIO_ENCERRADO } from '../rules/encerramento';
 // US20 / Task #77-79 — Postar conclusão com foto reduzida + regra de pontos + atualização sem recarregar.
 import { lerEreduzirImagem, validarFoto } from '../utils/imagem';
 import { podePostar } from '../rules/conclusaoGrupo';
@@ -37,6 +41,7 @@ interface GrupoInfo {
   dataInicio: string;
   dataFim: string;
   encerrado: boolean;
+  rankingFinal: Array<{ membroId: string; nome: string; pontos: number; posicao: number; usuario?: string }> | null;
   atividades: AtividadeGrupo[];
   pessoas: PessoaGrupo[];
 }
@@ -103,13 +108,13 @@ export async function iniciarPaginaGrupo(): Promise<void> {
   // Status pelas datas reais; ?status= continua disponível como sobrescrita para testes/demo.
   const statusPedido = parametros.get('status') ?? '';
   // Real: grupo.encerrado (flag do banco) ou dataFim < hoje (statusDoPeriodo); ?status= sobrescreve para testes.
-  const statusBase: StatusPeriodo = grupo.encerrado ? 'encerrado' : completo.status;
+  const statusBase: StatusPeriodo = grupoEncerrado(grupo) ? 'encerrado' : completo.status;
   const status: StatusPeriodo = (
     ['andamento', 'nao-iniciado', 'encerrado'].includes(statusPedido)
       ? statusPedido
       : statusBase
   ) as StatusPeriodo;
-  const encerrado = status === 'encerrado';
+  const encerrado = status === 'encerrado' || grupoEncerrado(grupo);
 
   const GRUPO: GrupoInfo = {
     id: grupo.id,
@@ -120,6 +125,7 @@ export async function iniciarPaginaGrupo(): Promise<void> {
     dataInicio: grupo.dataInicio,
     dataFim: grupo.dataFim,
     encerrado: grupo.encerrado,
+    rankingFinal: (grupo.rankingFinal ?? null) as GrupoInfo['rankingFinal'],
     atividades,
     pessoas,
   };
@@ -432,7 +438,7 @@ export async function iniciarPaginaGrupo(): Promise<void> {
             atividade ? { id: atividade.id, pontos: atividade.pontos, idGrupo: GRUPO.id } : null,
             new Date(),
             conclusoesGrupo,
-            { dataInicio: GRUPO.dataInicio, dataFim: GRUPO.dataFim }
+            { dataInicio: GRUPO.dataInicio, dataFim: GRUPO.dataFim, encerrado: GRUPO.encerrado }
           );
           if (escolhida && !check.permitido && check.motivo) {
             erros.push(check.motivo);
@@ -460,7 +466,7 @@ export async function iniciarPaginaGrupo(): Promise<void> {
                 texto: (texto as HTMLTextAreaElement).value, // opcional
               },
               conclusoesGrupo,
-              { dataInicio: GRUPO.dataInicio, dataFim: GRUPO.dataFim }
+              { dataInicio: GRUPO.dataInicio, dataFim: GRUPO.dataFim, encerrado: GRUPO.encerrado }
             );
             fechar();
             mostrarToast(`Conclusão postada! +${atividade.pontos} pts`);
@@ -569,12 +575,18 @@ export async function iniciarPaginaGrupo(): Promise<void> {
 
   function criarPainelRanking(): HTMLDivElement {
     const raiz = criarElemento('div');
-    if (encerrado) {
+    // US22: grupo encerrado -> ranking SALVO (resultadoFinal/rankingFinal), não recalculado.
+    const salvo = GRUPO.encerrado ? GRUPO.rankingFinal : null;
+    if (encerrado || salvo) {
       raiz.appendChild(criarElemento('p', 'mb-2 px-1 text-[17px] font-semibold', 'Ranking final'));
     }
     const lista = criarListaCaixa(undefined, 'ol');
-    // calcularPosicoes usa sort + map; posição só muda quando os pontos mudam
-    calcularPosicoes(GRUPO.pessoas).forEach((pessoa) => lista.appendChild(criarLinhaRanking(pessoa)));
+    if (salvo && salvo.length > 0) {
+      renderizarRanking(lista, salvo);
+    } else {
+      // US21 #81: somarPontosPorMembro + ordenarRanking + atribuirPosicoes (denso) via renderizarRanking.
+      renderizarRanking(lista, rankingAtual());
+    }
     raiz.appendChild(lista);
     return raiz;
   }
@@ -660,9 +672,15 @@ export async function iniciarPaginaGrupo(): Promise<void> {
     try {
       const novo = await carregarGrupoCompleto(GRUPO.id, idUsuarioAtual);
       if (novo) {
-        GRUPO.pessoas = novo.pessoas;
-        GRUPO.atividades = novo.atividades;
-        conclusoesGrupo = novo.conclusoes;
+        // US22: verificar encerramento antes de atualizar; rankingFinal salvo não recalculado.
+        const grupoAtualizado = await verificarEncerramento(novo.grupo);
+        const novoCompleto = await carregarGrupoCompleto(GRUPO.id, idUsuarioAtual);
+        const base = novoCompleto ?? novo;
+        GRUPO.pessoas = base.pessoas;
+        GRUPO.atividades = base.atividades;
+        GRUPO.encerrado = grupoAtualizado.encerrado;
+        GRUPO.rankingFinal = (grupoAtualizado.rankingFinal ?? null) as GrupoInfo['rankingFinal'];
+        conclusoesGrupo = base.conclusoes;
         meusPontos = GRUPO.pessoas.find((p) => p.voce)?.pontos ?? 0;
         POSTAGENS = await carregarConclusoesDoGrupo(GRUPO, status, idUsuarioAtual, usuarioAtualObj);
       }
@@ -670,6 +688,30 @@ export async function iniciarPaginaGrupo(): Promise<void> {
       console.error('Não foi possível atualizar o grupo sem recarregar:', erro);
     }
     montarPagina(abaAtual);
+  }
+
+  // US21 #81: ranking atual (PessoaGrupo já tem pontos) ordenado + empate denso.
+  function rankingAtual() {
+    return calcularPosicoes(GRUPO.pessoas);
+  }
+
+  // renderizarRanking(container, ranking): <ol>/linhas; reaproveita criarLinhaRanking; estado vazio.
+  function renderizarRanking(container: HTMLElement, ranking: Array<{ posicao: number; nome: string; usuario?: string; pontos: number; voce?: boolean }>): void {
+    container.replaceChildren();
+    if (ranking.length === 0) {
+      container.appendChild(criarVazio({ iconeNome: 'Users', titulo: 'Sem membros ou conclusões', texto: 'Ainda não há pontos para montar o ranking.' }));
+      return;
+    }
+    ranking.forEach((pessoa) =>
+      container.appendChild(
+        criarLinhaRanking({ posicao: pessoa.posicao, nome: pessoa.nome, usuario: pessoa.usuario ?? 'usuario', pontos: pessoa.pontos, voce: pessoa.voce })
+      )
+    );
+  }
+
+  // atualizarRanking(): recarrega + redesenha ranking (e resto) sem recarregar página. US20 pode chamar.
+  async function atualizarRanking(): Promise<void> {
+    await renderizar();
   }
 
   montarPagina();

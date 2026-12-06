@@ -1,6 +1,5 @@
 export {
   getUserByEmailOrUsername,
-  verifyPassword,
   createUser,
   getUserById,
   updateUser,
@@ -9,7 +8,6 @@ export {
 } from './users';
 
 export {
-  iniciarSessao,
   obterSessao,
   encerrarSessao,
   type SessaoUsuario,
