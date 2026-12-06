@@ -4,9 +4,9 @@
 // Data LOCAL 'AAAA-MM-DD' (paraChave), NÃO intervalo de 24h. Nada aqui toca DOM/storage/relógio escondido.
 import type { ConclusaoGrupo } from '../data/modelo';
 import { paraChave } from '../utils/datas';
+import { statusDoPeriodo } from '../utils/periodo';
 
 const RE_DIA_LOCAL = /^\d{4}-\d{2}-\d{2}$/;
-import { statusDoPeriodo } from '../utils/periodo';
 
 export interface UsuarioParaPontuar {
   id: string;

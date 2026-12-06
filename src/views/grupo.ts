@@ -551,12 +551,12 @@ export async function iniciarPaginaGrupo(): Promise<void> {
 
   function criarPainelFeed(): HTMLDivElement {
     if (POSTAGENS.length === 0) {
-      const podePostar = !encerrado && status === 'andamento';
+      const podePostarAqui = !encerrado && status === 'andamento';
       return criarVazio({
         iconeNome: 'Camera',
         titulo: 'Nenhuma conclusão ainda',
         texto: encerrado ? 'Este grupo encerrou sem conclusões publicadas.' : 'Seja a primeira pessoa a postar uma conclusão.',
-        acao: podePostar ? criarBotaoPostar('') : undefined,
+        acao: podePostarAqui ? criarBotaoPostar('') : undefined,
       });
     }
     const lista = criarElemento('div', 'space-y-3');
