@@ -1,3 +1,8 @@
+// Arquivo: cabeçalho superior fixo (sticky) reutilizável para subpáginas de grupos.
+// Task: C-1 (conversão do cabeçalho de criar-grupo para React e remoção das views antigas).
+// Rubrica: Componentes React.
+
+// Client Component por renderizar o componente Icone (que injeta o SVG em useEffect).
 'use client';
 
 import type { ReactNode } from 'react';
@@ -9,6 +14,8 @@ export interface CabecalhoPaginaProps {
   direita?: ReactNode;
 }
 
+// Recebe destino de retorno, título central e um slot opcional à direita via props,
+// mantendo o cabeçalho desacoplado de qualquer página específica.
 export function CabecalhoPagina({ titulo, voltarPara, direita }: CabecalhoPaginaProps) {
   return (
     <header className="sticky top-0 z-20 -mx-4 flex min-h-14 items-center gap-1 border-b border-line/70 bg-bg/92 px-2 backdrop-blur-lg md:mx-0 md:rounded-b-[14px] md:px-2">

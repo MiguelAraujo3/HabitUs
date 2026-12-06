@@ -1,9 +1,16 @@
+// Arquivo: página da rota /grupos no App Router que organiza o layout da listagem de grupos.
+// Task: C-3 (conversão da lista de grupos para React).
+// Rubrica: Arquitetura Next.js/TS e Componentes React.
+
+// Client Component pois compõe MenuPrincipal, TelaGrupos e PainelHabitosDeHoje, que usam hooks e estado.
 'use client';
 
 import { MenuPrincipal } from '../../components/MenuPrincipal';
 import { TelaGrupos } from '../../components/grupos/TelaGrupos';
 import { PainelHabitosDeHoje } from '../../components/habitos/PainelHabitosDeHoje';
 
+// Mantém o page.tsx responsável apenas pelo esqueleto de layout (menu lateral, coluna central
+// e barra lateral de hábitos), delegando busca de dados, estados e guarda de sessão para TelaGrupos.
 export default function PaginaGrupos() {
   return (
     <div className="flex h-screen overflow-hidden bg-bg font-sans">

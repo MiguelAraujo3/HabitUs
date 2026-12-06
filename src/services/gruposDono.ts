@@ -1,3 +1,7 @@
+// Arquivo: serviço de aplicação para ações do dono (editar, remover membro, excluir) e saída do grupo.
+// Task: S1-47/48/50/51 (gerenciar grupo, remover e bloquear membro, sair/transferir e excluir grupo).
+// Rubrica: Supabase, Formulários e validação e Arquitetura Next.js/TS.
+
 import type { Atividade, ConclusaoGrupo, Grupo, Membro } from '../data/modelo';
 import {
   decidirSaida,
@@ -8,6 +12,7 @@ import {
 import { criarSchemaEdicao, type EdicaoGrupo } from '../schemas/edicaoGrupo';
 import { hoje, paraChave } from '../utils/datas';
 
+// Dependências injetáveis para testar todos os fluxos administrativos em memória sem banco real.
 export interface RepositoriosGruposDono {
   grupos: {
     buscarPorId: (id: string) => Promise<Grupo | null>;
@@ -30,6 +35,7 @@ export interface RepositoriosGruposDono {
   };
 }
 
+// Carrega sob demanda os repositórios reais do Supabase quando o serviço roda na aplicação.
 async function obterRepositoriosPadrao(): Promise<RepositoriosGruposDono> {
   const [repoGrupos, repoAtividades, repoMembros, repoConclusoesGrupo] = await Promise.all([
     import('../data/grupos'),
@@ -61,6 +67,7 @@ async function obterRepositoriosPadrao(): Promise<RepositoriosGruposDono> {
   };
 }
 
+// Traduz a recusa de podeGerenciar em mensagem específica sobre o motivo (encerrado vs não dono).
 function motivoRecusaGerenciamento(grupo: Grupo, idUsuario: string): string {
   if (grupo.encerrado) {
     return 'Não é possível editar um grupo que já foi encerrado.';
@@ -71,6 +78,7 @@ function motivoRecusaGerenciamento(grupo: Grupo, idUsuario: string): string {
   return 'Você não tem permissão para gerenciar este grupo.';
 }
 
+// Traduz a recusa de podeRemoverMembro explicando exatamente qual regra impediu a expulsão.
 function motivoRecusaRemocao(grupo: Grupo, idUsuario: string, membroAlvo: Membro): string {
   if (grupo.encerrado) {
     return 'Não é possível remover membros de um grupo encerrado.';
@@ -87,6 +95,13 @@ function motivoRecusaRemocao(grupo: Grupo, idUsuario: string, membroAlvo: Membro
   return 'Não foi possível remover este membro.';
 }
 
+// Edita data de término e atividades existentes do grupo (S1-47):
+// 1. Confere existência do grupo e autorização do dono com podeGerenciar.
+// 2. Revalida no serviço com criarSchemaEdicao(...).safeParse(dados) (mesmo após o formulário
+//    validar no cliente, impedindo chamadas diretas inválidas ou datas vencidas).
+// 3. Usa .map((a) => a.id) para montar um Set com os IDs das atividades reais daquele grupo,
+//    ignorando qualquer ID estranho que não pertença ao grupo.
+// 4. Atualiza dataFim em "grupos" e atualiza nome e pontos de cada atividade pertencente ao grupo.
 export async function editarGrupo(
   idGrupo: string,
   dados: EdicaoGrupo,
@@ -126,6 +141,12 @@ export async function editarGrupo(
   }
 }
 
+// Remove e bloqueia permanentemente um participante do grupo (S1-48):
+// 1. Busca o grupo e confere que o membro alvo realmente pertence a esse idGrupo.
+// 2. Valida autoridade e regras de negócio com podeRemoverMembro.
+// 3. Ordem intencional ("bloquear antes de apagar conclusões"): grava bloqueado: true primeiro
+//    e só depois exclui as conclusões em "conclusoes_grupo". Assim, se a rede falhar no meio da
+//    exclusão das conclusões, o membro já está bloqueado e impedido de voltar ou pontuar.
 export async function removerMembro(
   idGrupo: string,
   idMembro: string,
@@ -158,6 +179,13 @@ export async function removerMembro(
   }
 }
 
+// Executa a saída voluntária de um integrante (comum ou dono) do grupo (S1-50):
+// 1. Busca o grupo e usa .find() nos membros para localizar o vínculo ativo de quem quer sair.
+// 2. Calcula a ação com a regra pura decidirSaida ('sair', 'transferir' ou 'excluir-grupo').
+// 3. Se for o único membro ativo ('excluir-grupo'), apaga o grupo inteiro e retorna.
+// 4. Se for o dono com sucessores ('transferir'), atualiza idDono antes de apagar o vínculo antigo.
+// 5. Exclui todas as conclusões do usuário no grupo e exclui sua linha em "membros"
+//    (permitindo reentrada futura por convite, pois não fica marcado como bloqueado).
 export async function sairDoGrupo(
   idGrupo: string,
   idUsuario: string,
@@ -194,6 +222,10 @@ export async function sairDoGrupo(
   return decisao;
 }
 
+// Exclui permanentemente o grupo por ação explícita do dono na zona de perigo (S1-51):
+// 1. Verifica se o grupo existe.
+// 2. Confere se quem pediu é o idDono (permitido inclusive em grupos já encerrados).
+// 3. Remove o grupo do repositório (atividades, membros e conclusões caem em cascata no banco).
 export async function excluirGrupo(
   idGrupo: string,
   idUsuario: string,

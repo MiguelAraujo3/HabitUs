@@ -1,3 +1,8 @@
+// Arquivo: tela principal de Grupos que verifica sessão, carrega os grupos do usuário e junta lista + convite.
+// Task: C-3 (conversão da lista de grupos para React com campo de código de convite).
+// Rubrica: Componentes React, Gerência de estado e Supabase.
+
+// Client Component pois usa useAutenticacao, useState, useEffect, localStorage e window.location.
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -8,11 +13,17 @@ import { FormularioCodigoConvite } from './FormularioCodigoConvite';
 import { Icone } from './Icone';
 import { ListaGrupos } from './ListaGrupos';
 
+// União discriminada para representar carregamento, erro de rede ou lista pronta sem estados ambíguos.
 type EstadoListaGrupos =
   | { tipo: 'carregando' }
   | { tipo: 'erro'; mensagem: string }
   | { tipo: 'pronto'; grupos: MeuGrupo[] };
 
+// Coordena o carregamento dos grupos do usuário logado:
+// 1. Espera o AuthContext terminar de carregar; se não houver sessão, grava 'destinoLogin' e envia ao login.
+// 2. Chama listarMeusGrupos(usuario.id) dentro de useEffect com limpeza (cancelado = true) ao desmontar.
+// 3. Permite repetir a consulta incrementando o estado "tentativa" no clique em "Tentar de novo".
+// 4. Mantém FormularioCodigoConvite sempre abaixo da lista para entrada rápida em novos grupos.
 export function TelaGrupos() {
   const { usuario, carregando: carregandoAuth } = useAutenticacao();
   const [estado, setEstado] = useState<EstadoListaGrupos>({ tipo: 'carregando' });
@@ -80,6 +91,7 @@ export function TelaGrupos() {
               <p className="mt-0.5 text-[13px] font-normal opacity-90">{estado.mensagem}</p>
             </div>
           </div>
+          {/* Clique incrementa "tentativa" e dispara nova busca no useEffect */}
           <button
             type="button"
             className={classeBotao('secondary', 'm')}
