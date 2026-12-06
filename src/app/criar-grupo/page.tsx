@@ -1,0 +1,33 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { MenuPrincipal } from '../../components/MenuPrincipal';
+import { iniciarPaginaCriarGrupo } from '../../views/criar-grupo';
+import { PainelHabitosDeHoje } from '../../components/habitos/PainelHabitosDeHoje';
+import { FormularioCriarGrupo } from '../../components/grupos/FormularioCriarGrupo';
+
+export default function PaginaCriarGrupo() {
+  const iniciado = useRef(false);
+  useEffect(() => {
+    if (iniciado.current) return;
+    iniciado.current = true;
+    iniciarPaginaCriarGrupo();
+  }, []);
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-bg font-sans">
+      <MenuPrincipal />
+      <main id="app" className="no-scrollbar min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-[1060px] justify-center gap-8 px-4 md:px-6 lg:px-8">
+          <div id="conteudo" className="min-w-0 max-w-[680px] flex-1 pb-28 md:pb-16">
+            <div id="cabecalho" />
+            <FormularioCriarGrupo />
+          </div>
+          <aside className="hidden w-72 shrink-0 self-start pt-6 lg:sticky lg:top-0 lg:block">
+            <PainelHabitosDeHoje />
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+}

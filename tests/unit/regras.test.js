@@ -123,21 +123,33 @@ async function testarSequenciaDiasDaSemana() {
 async function testarSequenciaVezesNaSemana() {
   console.log('--- Sequência por vezes na semana ---');
 
-  // Meta de 3. Na semana corrente há 2 conclusões: a meta não conta.
+  // Meta de 3. Na semana corrente há 2 conclusões: soma cada dia marcado.
   {
-    const completados = [chave(dataAnterior(1)), chave(dataAnterior(2))];
-    const atual = calcularSequenciaVezesNaSemana(completados, 3);
-    testar('meta nao atingida nao conta', atual === 0, `atual=${atual}`);
+    const domingo = inicioDaSemanaDe(new Date());
+    const segunda = new Date(domingo);
+    segunda.setDate(domingo.getDate() + 1);
+    const terca = new Date(domingo);
+    terca.setDate(domingo.getDate() + 2);
+    const completados = [chave(domingo), chave(segunda)];
+    const atual = calcularSequenciaVezesNaSemana(completados, 3, chave(terca));
+    testar('meta parcial na semana corrente soma os dias marcados', atual === 2, `atual=${atual}`);
   }
 
   // Meta de 3. Na semana corrente há 3 conclusões: conta a meta.
   {
+    const domingo = inicioDaSemanaDe(new Date());
+    const segunda = new Date(domingo);
+    segunda.setDate(domingo.getDate() + 1);
+    const terca = new Date(domingo);
+    terca.setDate(domingo.getDate() + 2);
+    const quarta = new Date(domingo);
+    quarta.setDate(domingo.getDate() + 3);
     const completados = [
-      chave(dataAnterior(1)),
-      chave(dataAnterior(2)),
-      chave(dataAnterior(3)),
+      chave(domingo),
+      chave(segunda),
+      chave(terca),
     ];
-    const atual = calcularSequenciaVezesNaSemana(completados, 3);
+    const atual = calcularSequenciaVezesNaSemana(completados, 3, chave(quarta));
     testar('meta atingida conta a meta', atual === 3, `atual=${atual}`);
   }
 
