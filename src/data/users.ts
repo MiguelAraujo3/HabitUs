@@ -10,6 +10,13 @@ export interface Usuario {
   createdAt: string;
 }
 
+export interface UsuarioBusca {
+  id: string;
+  name: string;
+  username: string;
+  profileDescription: string;
+}
+
 export interface ErroComCodigo extends Error {
   code?: string;
 }

@@ -6,6 +6,7 @@ import { MenuPrincipal } from '../../components/MenuPrincipal';
 import { PainelHabitosDeHoje } from '../../components/habitos/PainelHabitosDeHoje';
 import { CartaoPostagem } from '../../components/feed/CartaoPostagem';
 import { FormularioNovaPostagem } from '../../components/feed/FormularioNovaPostagem';
+import { BuscaUsuarios } from '../../components/feed/BuscaUsuarios';
 import { useFeed } from '../../hooks/useFeed';
 
 export default function PaginaFeed() {
@@ -34,7 +35,7 @@ export default function PaginaFeed() {
   }, []);
 
   const postagensFiltradas = useMemo(() => {
-    const termo = busca.trim().replace(/^@/, '').toLowerCase();
+    const termo = busca.trim().replace(/^@+/, '').toLowerCase();
     if (!termo) return postagens;
     return postagens.filter((postagem) => {
       const username = postagem.autor?.username.toLowerCase() ?? '';
@@ -74,13 +75,10 @@ export default function PaginaFeed() {
                 </button>
               </header>
 
-              <input
-                type="search"
-                value={busca}
-                onChange={(evento) => setBusca(evento.target.value)}
-                aria-label="Buscar por nome de usuário"
-                placeholder="Buscar por @usuário"
-                className="w-full rounded-lg bg-black/5 px-4 py-2.5 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              <BuscaUsuarios
+                valor={busca}
+                aoMudar={setBusca}
+                idUsuarioAtual={usuario?.id ?? null}
               />
 
               {erro && (

@@ -2,8 +2,10 @@ export {
   getUserByEmailOrUsername,
   createUser,
   getUserById,
+  buscarUsuarios,
   updateUser,
   type Usuario,
+  type UsuarioBusca,
   type ErroComCodigo,
 } from './users';
 
