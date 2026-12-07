@@ -1,3 +1,8 @@
+// Arquivo: cartão apresentacional que padroniza o layout de todos os estados da tela de convite.
+// Task: C-2 (tela de convite em React) e S1-54 (fluxo de entrada por convite).
+// Rubrica: Componentes React.
+
+// Client Component pois utiliza o componente Icone para desenhar os SVGs no cliente.
 'use client';
 
 import type { ReactNode } from 'react';
@@ -32,6 +37,9 @@ const TONS_CONVITE: Record<TomConvite, string> = {
   encerrado: 'bg-surface-2 text-closed',
 };
 
+// Componente puramente visual (sem estado nem acesso a serviços): recebe por props o ícone,
+// a cor semântica (tom), textos, metadados opcionais do grupo, erro e ações (children),
+// evitando duplicar marcação nos vários cenários decididos em TelaConvite.
 export function CartaoEstadoConvite({
   iconeNome,
   tom,
@@ -51,6 +59,7 @@ export function CartaoEstadoConvite({
           TONS_CONVITE[tom],
         )}
       >
+        {/* Quando o ícone é Loader2 (estado carregando), aplica rotação contínua animate-spin */}
         <Icone
           nome={iconeNome}
           tamanho={30}

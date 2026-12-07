@@ -1,32 +1,28 @@
-const CHAVE_SESSAO = 'habitus_auth';
+import supabase from '../lib/supabase';
 
 export interface SessaoUsuario {
   userId: string;
-}
-
-export async function iniciarSessao(userId: string): Promise<void> {
-  localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ userId }));
+  email: string | null;
 }
 
 export async function obterSessao(): Promise<SessaoUsuario | null> {
-  const texto = localStorage.getItem(CHAVE_SESSAO);
+  const { data, error } = await supabase.auth.getSession();
 
-  if (!texto) {
-    return null;
+  if (error) {
+    throw error;
   }
 
-  try {
-    const sessao = JSON.parse(texto);
-
-    if (typeof sessao?.userId !== 'string' || !sessao.userId) {
-      return null;
-    }
-    return { userId: sessao.userId };
-  } catch {
-    return null;
-  }
+  return data.session
+    ? { userId: data.session.user.id,
+        email: data.session.user.email ?? null,
+     }
+    : null;
 }
 
 export async function encerrarSessao(): Promise<void> {
-  localStorage.removeItem(CHAVE_SESSAO);
+  const { error } = await supabase.auth.signOut();
+
+  if (error) {
+    throw error;
+  }
 }

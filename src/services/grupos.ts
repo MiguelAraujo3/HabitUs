@@ -1,3 +1,7 @@
+// Arquivo: serviço de aplicação responsável pelo caso de uso de criação de um novo grupo.
+// Task: S1-37 (validar e salvar novo grupo) e S1-38 (gerar código de convite único).
+// Rubrica: Supabase, Formulários e validação e Arquitetura Next.js/TS.
+
 import type { DadosNovaAtividade } from '../data/atividades';
 import type { DadosNovoGrupo } from '../data/grupos';
 import type { DadosNovoMembro } from '../data/membros';
@@ -14,6 +18,8 @@ import { schemaNovoGrupo, type NovoGrupo } from '../schemas/grupo';
 
 const MAX_TENTATIVAS_CODIGO = 3;
 
+// Contrato mínimo dos repositórios aceito por injeção de dependência para permitir testes
+// unitários em memória sem exigir conexão nem variáveis de ambiente do Supabase.
 export interface RepositoriosGrupo {
   grupos: {
     criar: (dados: DadosNovoGrupo) => Promise<Grupo>;
@@ -29,6 +35,8 @@ export interface RepositoriosGrupo {
   };
 }
 
+// Carrega os repositórios reais do Supabase sob demanda via import() dinâmico apenas em produção,
+// evitando que a simples importação deste serviço em Node dispare a checagem de variáveis de ambiente.
 async function obterRepositoriosPadrao(): Promise<RepositoriosGrupo> {
   const [repoGrupos, repoAtividades, repoMembros] = await Promise.all([
     import('../data/grupos'),
@@ -52,6 +60,7 @@ async function obterRepositoriosPadrao(): Promise<RepositoriosGrupo> {
   };
 }
 
+// Extrai uma mensagem legível de uma exceção desconhecida capturada em catch.
 function mensagemErro(erro: unknown): string {
   if (erro instanceof Error && erro.message.trim().length > 0) {
     return erro.message;
@@ -59,6 +68,8 @@ function mensagemErro(erro: unknown): string {
   return 'erro inesperado';
 }
 
+// Detecta colisão na restrição UNIQUE de codigo_convite (código SQLSTATE 23505 no Postgres
+// ou termos equivalentes na mensagem de erro retornada pelo banco/dublê de teste).
 function ehErroCodigoDuplicado(erro: unknown): boolean {
   if (!(erro instanceof Error)) return false;
   const msg = erro.message.toLowerCase();
@@ -71,6 +82,11 @@ function ehErroCodigoDuplicado(erro: unknown): boolean {
   );
 }
 
+// Grava o grupo tratando a rara possibilidade de colisão de código de convite:
+// 1. Sorteia um código de 8 caracteres com gerarCodigoConvite() e monta o objeto Grupo.
+// 2. Tenta inserir na tabela "grupos".
+// 3. Se o banco acusar código duplicado, tenta novamente com novo código (até 3 tentativas);
+//    qualquer outro erro de banco interrompe imediatamente sem novas tentativas.
 async function salvarGrupoComCodigoUnico(
   dados: NovoGrupo,
   idDono: string,
@@ -104,6 +120,10 @@ async function salvarGrupoComCodigoUnico(
   throw new Error('Não foi possível gerar um código de convite único. Tente novamente.');
 }
 
+// Compensação manual (rollback): como o cliente HTTP do Supabase faz inserções separadas em
+// três tabelas sem transação SQL única no navegador, caso falhe ao criar uma atividade ou o
+// membro dono, removemos na ordem inversa (membro -> atividades -> grupo) para não deixar
+// registros órfãos ou grupo sem dono no banco.
 async function desfazerCriacaoGrupo(
   idGrupo: string,
   atividadesSalvas: Atividade[],
@@ -133,6 +153,14 @@ async function desfazerCriacaoGrupo(
   }
 }
 
+// Fluxo completo de criação de grupo:
+// 1. Revalida os dados com schemaNovoGrupo.parse(dados): mesmo que o formulário já valide na UI,
+//    o serviço não confia cegamente no chamador (defesa em profundidade para chamadas diretas/testes
+//    e aplicação garantida do .trim()).
+// 2. Insere o grupo com código de convite único (salvarGrupoComCodigoUnico).
+// 3. Insere cada atividade vinculada ao id do grupo recém-criado, acumulando as salvas.
+// 4. Insere o criador como primeiro membro ativo do grupo.
+// 5. Se falhar nas etapas 3 ou 4, executa desfazerCriacaoGrupo (rollback) e relança erro amigável.
 export async function criarNovoGrupo(
   dados: NovoGrupo,
   idDono: string,

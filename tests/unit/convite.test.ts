@@ -2,6 +2,7 @@
 
 import type { Grupo, Membro } from '../../src/data/modelo.js';
 import { decidirEstadoConvite } from '../../src/rules/convite.js';
+import { schemaCodigoConvite } from '../../src/schemas/convite.js';
 
 let erros = 0;
 
@@ -87,6 +88,36 @@ export async function executarConvite(): Promise<number> {
   testar(
     'prioridade: membro ativo em grupo encerrado retorna ja-membro',
     decidirEstadoConvite({ grupo: grupoEncerrado, membro: membroAtivo }) === 'ja-membro'
+  );
+
+  // Schema do código de convite
+  testar(
+    'schemaCodigoConvite aceita código puro válido',
+    schemaCodigoConvite.safeParse({ codigo: 'ABCD2345' }).success
+  );
+  testar(
+    'schemaCodigoConvite aceita link completo com ?codigo=',
+    schemaCodigoConvite.safeParse({
+      codigo: 'https://habitus.app/convite.html?codigo=ABCD2345',
+    }).success
+  );
+  testar(
+    'schemaCodigoConvite aceita código em minúsculas',
+    schemaCodigoConvite.safeParse({ codigo: 'abcd2345' }).success
+  );
+
+  const vazio = schemaCodigoConvite.safeParse({ codigo: '   ' });
+  testar(
+    'schemaCodigoConvite rejeita código vazio com mensagem esperada',
+    !vazio.success &&
+      vazio.error.issues[0]?.message === 'Cole um link ou código de convite válido'
+  );
+
+  const invalido = schemaCodigoConvite.safeParse({ codigo: 'invalido!!' });
+  testar(
+    'schemaCodigoConvite rejeita código inválido com mensagem esperada',
+    !invalido.success &&
+      invalido.error.issues[0]?.message === 'Cole um link ou código de convite válido'
   );
 
   return erros;

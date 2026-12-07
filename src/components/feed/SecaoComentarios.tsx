@@ -19,6 +19,7 @@ export interface SecaoComentariosProps {
   idAutorPostagem: string;
   aoAdicionar: (texto: string) => Promise<void>;
   aoExcluir: (idComentario: string) => Promise<void>;
+  permitirExcluir?: boolean;
 }
 
 export function SecaoComentarios({
@@ -27,6 +28,7 @@ export function SecaoComentarios({
   idAutorPostagem,
   aoAdicionar,
   aoExcluir,
+  permitirExcluir = true,
 }: SecaoComentariosProps) {
   const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
   const [excluindoId, setExcluindoId] = useState<string | null>(null);
@@ -77,7 +79,8 @@ export function SecaoComentarios({
             const nomeAutor = comentario.autor?.name ?? 'Usuário';
             const usernameAutor = comentario.autor?.username ?? 'usuario';
             const podeExcluir = Boolean(
-              idUsuarioAtual &&
+              permitirExcluir &&
+                idUsuarioAtual &&
                 (comentario.idUsuario === idUsuarioAtual || idAutorPostagem === idUsuarioAtual)
             );
             const emConfirmacao = confirmandoId === comentario.id;

@@ -1,15 +1,11 @@
-import { lerLista, salvarLista } from './storage';
-import { conferirSenha, gerarHashSenha } from '../utils/crypto';
+import supabase from '../lib/supabase';
+import { erroDoBanco } from './erroBanco';
 import { validarCadastro, validarPerfil, type DadosCadastro, type DadosPerfil } from '../rules/validation';
-
 export interface Usuario {
   id: string;
   name: string;
   username: string;
   email: string;
-  passwordHash: string;
-  salt: string;
-  iterations: number;
   profileDescription: string;
   createdAt: string;
 }
@@ -31,24 +27,36 @@ function criarErro(mensagem: string, codigo: string): ErroComCodigo {
   return erro;
 }
 
-export async function getUserByEmailOrUsername(identifier: string): Promise<Usuario | null> {
-  const identificador = identifier.trim().toLowerCase();
-  const usuarios = lerLista<Usuario>('usuarios');
-
-  const usuario = usuarios.find((usuario) => {
-    const email = usuario.email.toLowerCase();
-    const username = usuario.username.toLowerCase();
-
-    return email === identificador || username === identificador;
-  });
-  return usuario || null;
+const COLUNAS_PERFIL = 'id, nome, username, descricao, criado_em';
+interface LinhaPerfil {
+  id: string;
+  nome: string;
+  username: string;
+  descricao: string;
+  criado_em: string;
+}
+function linhaParaUsuario(linha: LinhaPerfil, email = ''): Usuario {
+  return { 
+    id: linha.id,
+    name: linha.nome,
+    username: linha.username, 
+    email,
+    profileDescription: linha.descricao,
+    createdAt: linha.criado_em,
+  }
 }
 
-export async function verifyPassword(user: Usuario | null, password: string): Promise<boolean> {
-  if (!user) {
-    return false;
-  }
-  return conferirSenha(password, user.passwordHash, user.salt, user.iterations);
+export async function getUserByEmailOrUsername(identifier: string): Promise<Usuario | null> {
+  const identificador = identifier.trim().toLowerCase();
+  const { data, error } = await supabase
+  .from('perfis')
+  .select(COLUNAS_PERFIL)
+  .eq('username', identificador)
+  .maybeSingle();
+
+  if (error) throw erroDoBanco(error, 'buscar o usuário');
+  return data ? linhaParaUsuario( data as LinhaPerfil) : null;
+
 }
 
 export async function createUser(userData: DadosCadastro): Promise<Usuario> {
@@ -58,77 +66,125 @@ export async function createUser(userData: DadosCadastro): Promise<Usuario> {
     email: userData.email?.trim().toLowerCase(),
     password: userData.password,
   };
+
+  // 1. Validação dos dados
   const mensagem = validarCadastro(dados);
+
   if (mensagem) {
     throw criarErro(mensagem, 'VALIDATION_ERROR');
   }
-  const credenciais = await gerarHashSenha(dados.password!);
-  const usuarios = lerLista<Usuario>('usuarios');
 
-  if (usuarios.some((usuario) => usuario.username === dados.username)) {
-    throw criarErro('Esse nome de usuário já está cadastrado.', 'ALREADY_EXISTS');
+  // 2. Verifica se o username está disponível
+  const { data: livre, error: erroDisponibilidade } =
+    await supabase.rpc('username_disponivel', {
+      p_username: dados.username,
+    });
+
+  if (erroDisponibilidade) {
+    throw erroDoBanco(
+      erroDisponibilidade,
+      'verificar o nome de usuário'
+    );
   }
-  if (usuarios.some((usuario) => usuario.email === dados.email)) {
-    throw criarErro('Esse e-mail já está cadastrado.', 'ALREADY_EXISTS');
+
+  if (!livre) {
+    throw criarErro(
+      'Esse nome de usuário já está cadastrado.',
+      'ALREADY_EXISTS'
+    );
   }
-  const usuario: Usuario = {
-    id: crypto.randomUUID(),
+
+  // 3. Cria a conta no Supabase Auth
+  const { data, error } = await supabase.auth.signUp({
+    email: dados.email!,
+    password: dados.password!,
+    options: {
+      data: {
+        name: dados.name,
+        username: dados.username,
+      },
+    },
+  });
+
+  // 4. Tratamento de erros
+  if (error) {
+    if (
+      error.code === 'user_already_exists' ||
+      /already registered/i.test(error.message)
+    ) {
+      throw criarErro(
+        'Esse e-mail já está cadastrado.',
+        'ALREADY_EXISTS'
+      );
+    }
+
+    if (error.code === '23505') {
+      throw criarErro(
+        'Esse nome de usuário já está cadastrado.',
+        'ALREADY_EXISTS'
+      );
+    }
+
+    throw criarErro(
+      'Não foi possível criar a conta. Tente novamente.',
+      'AUTH_ERROR'
+    );
+  }
+
+  // 5. Verifica se o usuário foi criado
+  const user = data.user;
+
+  if (!user || user.identities?.length === 0) {
+    throw criarErro(
+      'Não foi possível criar a conta.',
+      'ALREADY_EXISTS'
+    );
+  }
+
+  // 6. Retorna os dados do usuário
+  return {
+    id: user.id,
     name: dados.name!,
     username: dados.username!,
     email: dados.email!,
-    passwordHash: credenciais.hash,
-    salt: credenciais.salt,
-    iterations: credenciais.iterations,
     profileDescription: '',
-    createdAt: new Date().toISOString(),
+    createdAt: user.created_at,
   };
-  usuarios.push(usuario);
-  salvarLista('usuarios', usuarios);
-  return usuario;
 }
 
-export async function getUserById(userId: string): Promise<Usuario | null> {
-  const usuarios = lerLista<Usuario>('usuarios');
+export async function getUserById(
+  userId: string,
+  emailDaSessao?: string | null
+): Promise<Usuario | null> {
+  const { data, error } = await supabase
+    .from('perfis')
+    .select(COLUNAS_PERFIL)
+    .eq('id', userId)
+    .maybeSingle();
 
-  return usuarios.find((usuario) => usuario.id === userId) || null;
-}
+  if (error) throw erroDoBanco(error, 'buscar o usuário');
+  if (!data) return null;
 
-export async function buscarUsuarios(termo: string): Promise<UsuarioBusca[]> {
-  const limpo = termo.trim().replace(/^@+/, '').toLowerCase();
-  if (!limpo) {
-    return [];
+  let email = emailDaSessao ?? '';
+
+  if (emailDaSessao === undefined) {
+    const { data: dadosSessao, error: erroSessao } =
+      await supabase.auth.getSession();
+
+    if (erroSessao) throw erroSessao;
+
+    if (dadosSessao.session?.user.id === userId) {
+      email = dadosSessao.session.user.email ?? '';
+    }
   }
 
-  const usuarios = lerLista<Usuario>('usuarios');
-
-  return usuarios
-    .filter((usuario) => {
-      const username = usuario.username.toLowerCase();
-      const nome = usuario.name.toLowerCase();
-      return username.includes(limpo) || nome.includes(limpo);
-    })
-    .sort((a, b) => {
-      const aPrefixo = a.username.toLowerCase().startsWith(limpo) ? 0 : 1;
-      const bPrefixo = b.username.toLowerCase().startsWith(limpo) ? 0 : 1;
-      if (aPrefixo !== bPrefixo) return aPrefixo - bPrefixo;
-      return a.username.localeCompare(b.username);
-    })
-    .map((usuario) => ({
-      id: usuario.id,
-      name: usuario.name,
-      username: usuario.username,
-      profileDescription: usuario.profileDescription,
-    }));
+  return linhaParaUsuario(data as LinhaPerfil, email);
 }
-
 export async function updateUser(id: string, data: DadosPerfil): Promise<Usuario> {
-  const usuarios = lerLista<Usuario>('usuarios');
-  const indice = usuarios.findIndex((usuario) => usuario.id === id);
-
-  if (indice === -1) {
+  const usuario = await getUserById(id);
+  if (!usuario) {
     throw criarErro('Usuário não encontrado.', 'NOT_FOUND');
   }
-  const usuario = usuarios[indice];
 
   const atualizado: Usuario = {
     ...usuario,
@@ -138,17 +194,22 @@ export async function updateUser(id: string, data: DadosPerfil): Promise<Usuario
       data.profileDescription !== undefined ? data.profileDescription.trim() : usuario.profileDescription,
   };
   const mensagem = validarPerfil(atualizado);
-  if (mensagem) {
+  if (mensagem){
     throw criarErro(mensagem, 'VALIDATION_ERROR');
   }
-  const usernameEmUso = usuarios.some((outroUsuario) => {
-    return outroUsuario.id !== id && outroUsuario.username.toLowerCase() === atualizado.username;
-  });
-  if (usernameEmUso) {
-    throw criarErro('Esse nome de usuário já está cadastrado.', 'ALREADY_EXISTS');
+  const { error } = await supabase
+  .from('perfis')
+  .update({
+    nome: atualizado.name,
+    username: atualizado.username,
+    descricao: atualizado.profileDescription,
+  })
+  .eq('id', id);
+  if (error) {
+    if (error.code === '23505') {
+      throw criarErro('Esse nome de usuário já está.', 'ALREADY_EXISTS');
+    }
+    throw erroDoBanco(error, 'atualizar o perfil');
   }
-  usuarios[indice] = atualizado;
-  salvarLista('usuarios', usuarios);
-
   return atualizado;
 }

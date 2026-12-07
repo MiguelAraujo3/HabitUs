@@ -1,3 +1,8 @@
+// Arquivo: grade acessível (radiogroup) de botões para escolher a categoria do grupo.
+// Task: C-1 (componentes de criação de grupo) e S1-37 (integração controlada com validação).
+// Rubrica: Componentes React e Formulários e validação.
+
+// Client Component porque dispara cliques de seleção (onClick) e renderiza ícones no cliente.
 'use client';
 
 import { VISUAL_CATEGORIAS } from '../categoriasVisual';
@@ -10,10 +15,13 @@ export interface GradeCategoriasProps {
   erro?: string;
 }
 
+// Componente controlado: recebe a categoria selecionada em "valor" e avisa "aoMudar" no clique.
+// Usa role="radiogroup" e role="radio" com aria-checked para manter semântica de escolha única.
 export function GradeCategorias({ valor, aoMudar, erro }: GradeCategoriasProps) {
   return (
     <div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Categoria">
+        {/* .map() transforma cada item de VISUAL_CATEGORIAS em um botão de opção usando o rótulo único como key */}
         {VISUAL_CATEGORIAS.map((categoria) => {
           const ligada = valor === categoria.rotulo;
           return (
