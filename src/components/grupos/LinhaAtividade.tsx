@@ -1,3 +1,8 @@
+// Arquivo: componente controlado de uma linha de atividade (campo de nome, remoção condicional e pontos).
+// Task: C-1 (componentização inicial da tela de criar grupo em React).
+// Rubrica: Componentes React e Gerência de estado.
+
+// Client Component por tratar eventos de digitação (onChange) e clique (onClick).
 'use client';
 
 import { CLASSE_INPUT } from '../ui';
@@ -19,6 +24,9 @@ export interface LinhaAtividadeProps {
   aoRemover: () => void;
 }
 
+// Renderiza uma atividade controlada por props: delega alterações de nome (onChange), pontos
+// (StepperPontos -> aoMudarPontos) e exclusão (onClick -> aoRemover) ao componente pai, e só
+// exibe o botão de lixeira quando podeRemover é verdadeiro (mais de uma atividade na lista).
 export function LinhaAtividade({
   atividade,
   indice,
@@ -30,6 +38,7 @@ export function LinhaAtividade({
   return (
     <li className="rounded-[14px] bg-surface p-3">
       <div className="flex items-center gap-2">
+        {/* Evento change repassa o texto digitado imediatamente para aoMudarNome */}
         <input
           type="text"
           className={CLASSE_INPUT}

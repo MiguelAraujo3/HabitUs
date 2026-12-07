@@ -6,15 +6,19 @@ import * as repoGrupos from './grupos';
 import * as repoMembros from './membros';
 import * as repoAtividades from './atividades';
 import * as repoConclusoesGrupo from './conclusoesGrupo';
+import * as repoCurtidas from './curtidas';
+import * as repoComentarios from './comentarios';
 import { getUserById } from './users';
 import { calcularPosicoes } from '../rules/ranking';
 import { calcularPontos } from '../rules/streak';
-import { statusDoPeriodo, type StatusPeriodo } from '../utils/periodo';
+import { formatarDia, statusDoPeriodo, type StatusPeriodo } from '../utils/periodo';
 import { grupoEncerrado } from '../rules/encerramento';
 import { hoje, paraChave } from '../utils/datas';
+import type { ComentarioConclusaoGrupo, DadosPostagemGrupo } from '../components/grupos';
 
 // Pessoa do grupo com pontos; "voce"/"dono" facilitam a UI. "posicao" é preenchida no ranking.
 export interface PessoaGrupo {
+  idMembro: string;
   idUsuario: string;
   nome: string;
   usuario: string;
@@ -48,6 +52,7 @@ export interface GrupoCompleto {
   grupo: Grupo;
   atividades: AtividadeGrupo[];
   pessoas: PessoaGrupo[];
+  membros: Membro[];
   conclusoes: ConclusaoGrupo[];
   quantidadeMembros: number;
   souDono: boolean;
@@ -87,6 +92,7 @@ async function montarPessoas(
             .map((c) => ({ pontos: pontosPorAtividade.get(c.idAtividade) ?? 0 }))
         );
         return {
+          idMembro: m.id,
           idUsuario: m.idUsuario,
           nome,
           usuario,
@@ -196,6 +202,7 @@ export async function carregarGrupoCompleto(
     grupo,
     atividades: atividadesUI,
     pessoas,
+    membros: membrosGrupo,
     conclusoes: conclusoesGrupo,
     quantidadeMembros: membrosAtivos.length,
     souDono: idUsuarioAtual !== null && grupo.idDono === idUsuarioAtual,
@@ -205,4 +212,74 @@ export async function carregarGrupoCompleto(
     donoNome: dono.nome,
     status: grupoEncerrado(grupo) ? 'encerrado' : statusDoPeriodo(grupo.dataInicio, grupo.dataFim),
   };
+}
+
+// Dados mínimos de grupo exigidos para montar as postagens do feed do grupo.
+export interface GrupoParaConclusoes {
+  id: string;
+  nome: string;
+  atividades: AtividadeGrupo[];
+}
+
+// Conclusões reais do grupo (conclusoes_grupo) + curtidas/comentários; mapeia para DadosPostagemGrupo.
+export async function carregarConclusoesDoGrupo(
+  grupo: GrupoParaConclusoes,
+  status: StatusPeriodo,
+  idUsuarioAtual: string | null,
+  usuarioAtual: { id: string; name: string; username: string } | null
+): Promise<DadosPostagemGrupo[]> {
+  if (status === 'nao-iniciado') return [];
+
+  try {
+    const todasConclusoes = await repoConclusoesGrupo.listar();
+    const doGrupo = todasConclusoes
+      .filter((c) => c.idGrupo === grupo.id)
+      .sort((a, b) => b.data.localeCompare(a.data));
+
+    return Promise.all(
+      doGrupo.map(async (conclusao) => {
+        const [autor, listaCurtidas, comentariosBrutos] = await Promise.all([
+          getUserById(conclusao.idUsuario),
+          repoCurtidas.listarPorConclusaoGrupo(conclusao.id),
+          repoComentarios.listarPorConclusaoGrupo(conclusao.id),
+        ]);
+
+        const atividade = grupo.atividades.find((a) => a.id === conclusao.idAtividade);
+        const listaComentarios: ComentarioConclusaoGrupo[] = await Promise.all(
+          comentariosBrutos.map(async (comentario) => {
+            const autorComentario = await getUserById(comentario.idUsuario);
+            return {
+              id: comentario.id,
+              nome: autorComentario?.name ?? 'Usuário',
+              usuario: autorComentario?.username ?? 'usuario',
+              texto: comentario.texto,
+              dataHora: comentario.dataHora,
+            };
+          })
+        );
+
+        return {
+          id: conclusao.id,
+          nome: autor?.name ?? 'Usuário',
+          usuario: autor?.username ?? 'usuario',
+          voce: idUsuarioAtual !== null && conclusao.idUsuario === idUsuarioAtual,
+          quando: formatarDia(conclusao.data),
+          grupo: grupo.nome,
+          atividade: atividade?.nome ?? 'Atividade',
+          pontos: atividade?.pontos ?? 0,
+          texto: conclusao.texto,
+          foto: conclusao.foto ?? undefined,
+          curtidas: listaCurtidas.length,
+          curtiu: idUsuarioAtual !== null && listaCurtidas.some((c) => c.idUsuario === idUsuarioAtual),
+          listaComentarios,
+          idUsuarioAtual: idUsuarioAtual ?? undefined,
+          usuarioAtual,
+          persistirNoBanco: true,
+        };
+      })
+    );
+  } catch (erro) {
+    console.error('Não foi possível carregar conclusões do grupo no Supabase:', erro);
+    return [];
+  }
 }

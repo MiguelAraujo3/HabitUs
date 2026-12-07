@@ -1,3 +1,8 @@
+// Arquivo: modal do dono para editar data de encerramento e atividades do grupo e abrir exclusão.
+// Task: S1-47 (gerenciar configurações do grupo) e S1-51 (zona de perigo para excluir grupo).
+// Rubrica: Formulários e validação, Componentes React e Gerência de estado.
+
+// Client Component pois usa useState, useEffect, useAutenticacao, useForm, useFieldArray e Controller.
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,6 +19,8 @@ import { Icone } from './Icone';
 import { JanelaExcluirGrupo } from './JanelaExcluirGrupo';
 import { StepperPontos } from './StepperPontos';
 
+// Recebe grupo, atividades e callbacks por props em vez de consultar o DOM da página:
+// os dados fluem de cima para baixo e aoConcluir avisa a tela pai para recarregar o estado.
 export interface JanelaGerenciarGrupoProps {
   aberta: boolean;
   aoFechar: () => void;
@@ -21,6 +28,7 @@ export interface JanelaGerenciarGrupoProps {
   atividades: Atividade[];
   quantidadeMembros: number;
   aoConcluir: () => void;
+  aoExcluido?: () => void;
 }
 
 const CLASSE_ERRO = 'mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-danger';
@@ -33,6 +41,11 @@ interface FormularioGerenciarProps {
   aoSolicitarExclusao: () => void;
 }
 
+// Subcomponente montado apenas quando a modal está aberta (garantindo defaultValues sempre frescos):
+// 1. Calcula hojeTexto em useEffect no cliente para evitar divergência de data na hidratação.
+// 2. Valida com zodResolver(criarSchemaEdicao(grupo.dataInicio, hojeTexto)) e mode: 'onTouched'.
+// 3. Usa atividades.map() para preencher os valores iniciais mantendo o id de cada atividade.
+// 4. No submit (handleSubmit -> aoEnviar), chama editarGrupo, notifica aoConcluir() e fecha a modal.
 function FormularioGerenciarGrupo({
   grupo,
   atividades,
@@ -72,6 +85,7 @@ function FormularioGerenciarGrupo({
     name: 'atividades',
   });
 
+  // Handler do submit: envia os dados validados ao serviço editarGrupo (que revalida permissões e datas).
   async function aoEnviar(dados: EdicaoGrupo): Promise<void> {
     if (enviando) return;
     setErroEnvio('');
@@ -131,6 +145,8 @@ function FormularioGerenciarGrupo({
         <div className="space-y-2">
           <p className="text-[15px] font-medium">Atividades</p>
           <ul className="space-y-2">
+            {/* fields.map() usa key={field.id} gerada pelo useFieldArray (estável, diferente do índice)
+                e preserva o id real do banco em um input hidden para atualizar a linha correta */}
             {fields.map((field, indice) => {
               const erroNome = errors.atividades?.[indice]?.nome?.message;
               const erroPontos = errors.atividades?.[indice]?.pontos?.message;
@@ -154,6 +170,7 @@ function FormularioGerenciarGrupo({
 
                   <div className="mt-2 flex items-center justify-between">
                     <span className="text-[14px] text-ink-2">Pontos</span>
+                    {/* Controller adapta o componente controlado StepperPontos ao estado do useForm */}
                     <Controller
                       control={control}
                       name={`atividades.${indice}.pontos`}
@@ -210,6 +227,7 @@ function FormularioGerenciarGrupo({
         <p className="mt-1 text-[14px] leading-5 text-danger/90">
           Excluir o grupo apaga membros, ranking, feed e conclusões para todo mundo.
         </p>
+        {/* Clique abre a segunda modal de confirmação (JanelaExcluirGrupo) sem apagar direto */}
         <button
           type="button"
           className={classeBotao('dangerSolid', 'padrao', 'mt-3 w-full')}
@@ -223,6 +241,7 @@ function FormularioGerenciarGrupo({
   );
 }
 
+// Orquestra a abertura da modal de gerenciamento e da submodal de confirmação de exclusão (estado excluindo).
 export function JanelaGerenciarGrupo({
   aberta,
   aoFechar,
@@ -230,6 +249,7 @@ export function JanelaGerenciarGrupo({
   atividades,
   quantidadeMembros,
   aoConcluir,
+  aoExcluido,
 }: JanelaGerenciarGrupoProps) {
   const [excluindo, setExcluindo] = useState(false);
 
@@ -255,7 +275,11 @@ export function JanelaGerenciarGrupo({
         aoFechar={() => setExcluindo(false)}
         aoConcluir={() => {
           setExcluindo(false);
-          aoConcluir();
+          if (aoExcluido) {
+            aoExcluido();
+          } else {
+            aoConcluir();
+          }
           aoFechar();
         }}
         grupo={{ id: grupo.id, nome: grupo.nome }}

@@ -1,9 +1,16 @@
+// Arquivo: modal genérica de confirmação para ações críticas em grupos (excluir, sair e remover membro).
+// Task: S1-48/50/51 (janelas de confirmação de ações do dono e saída do grupo).
+// Rubrica: Componentes React e Gerência de estado.
+
+// Client Component pois controla estados locais de envio/erro (useState) e eventos de clique (onClick).
 'use client';
 
 import { useState, type ReactNode } from 'react';
 import { JanelaModal } from '../habitos/JanelaModal';
 import { classeBotao } from '../ui';
 
+// Por que recebe tudo por props em vez de ler o DOM da tela: mantém a janela reutilizável e
+// previsível (cada caso de uso injeta título, texto e a Promise aoConfirmar sem acoplar à página).
 interface JanelaConfirmacaoGrupoProps {
   aberta: boolean;
   aoFechar: () => void;
@@ -13,6 +20,8 @@ interface JanelaConfirmacaoGrupoProps {
   children: ReactNode;
 }
 
+// Separado em subcomponente interno porque JanelaModal só renderiza children enquanto "aberta" é true:
+// assim, ao fechar e abrir novamente, enviando e erro começam limpos sem precisar de useEffect de reset.
 function ConteudoConfirmacaoGrupo({
   aoFechar,
   textoConfirmar,
@@ -22,6 +31,9 @@ function ConteudoConfirmacaoGrupo({
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
 
+  // Handler do clique no botão de confirmação:
+  // 1. Ignora cliques repetidos enquanto a operação assíncrona está em andamento.
+  // 2. Aguarda aoConfirmar(); se lançar exceção, captura a mensagem e exibe o alerta na própria modal.
   async function confirmar(): Promise<void> {
     if (enviando) return;
     setEnviando(true);
@@ -58,6 +70,7 @@ function ConteudoConfirmacaoGrupo({
         >
           {enviando ? '...' : textoConfirmar}
         </button>
+        {/* data-foco-inicial coloca o foco automático em "Cancelar" (e não no botão destrutivo) */}
         <button
           type="button"
           className={classeBotao('secondary', 'padrao', 'w-full')}
@@ -72,6 +85,7 @@ function ConteudoConfirmacaoGrupo({
   );
 }
 
+// Empacota ConteudoConfirmacaoGrupo dentro do <dialog> nativo de JanelaModal sem o botão "x" do topo.
 export function JanelaConfirmacaoGrupo({
   aberta,
   aoFechar,

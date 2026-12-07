@@ -1,9 +1,16 @@
+// Arquivo: modal de confirmação para exclusão permanente do grupo pelo dono.
+// Task: S1-51 (excluir grupo com confirmação explícita).
+// Rubrica: Componentes React e Gerência de estado.
+
+// Client Component pois consome useAutenticacao e aciona o fluxo assíncrono de confirmação.
 'use client';
 
 import { useAutenticacao } from '../../contexts/AuthContext';
 import { excluirGrupo } from '../../services/gruposDono';
 import { JanelaConfirmacaoGrupo } from './JanelaConfirmacaoGrupo';
 
+// Recebe os dados necessários (grupo e quantidadeMembros) e os callbacks por props em vez de
+// inspecionar a página diretamente, desacoplando a confirmação da tela onde ela é aberta.
 export interface JanelaExcluirGrupoProps {
   aberta: boolean;
   aoFechar: () => void;
@@ -12,6 +19,10 @@ export interface JanelaExcluirGrupoProps {
   quantidadeMembros: number;
 }
 
+// Especializa JanelaConfirmacaoGrupo para o caso de exclusão do grupo:
+// 1. No clique em "Excluir grupo", confirmar() valida a presença de usuario no AuthContext.
+// 2. Chama o serviço excluirGrupo (erros lançados são capturados e exibidos por JanelaConfirmacaoGrupo).
+// 3. Notifica aoConcluir() para que o chamador redirecione ou atualize a tela.
 export function JanelaExcluirGrupo({
   aberta,
   aoFechar,

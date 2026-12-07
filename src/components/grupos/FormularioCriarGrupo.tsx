@@ -1,3 +1,9 @@
+// Arquivo: formulário completo de criação de grupo com React Hook Form, Zod e lista dinâmica de atividades.
+// Task: C-1 (conversão da tela Criar Grupo para React) e S1-37 (validação e salvamento do grupo).
+// Rubrica: Formulários e validação, Componentes React e Gerência de estado.
+
+// Client Component pois usa hooks (useState, useEffect, useForm, useFieldArray, Controller, useAutenticacao)
+// e redireciona o navegador após salvar no Supabase.
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,6 +21,8 @@ import { StepperPontos } from './StepperPontos';
 const PONTOS_INICIAIS = 3;
 const CLASSE_ERRO = 'mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-danger';
 
+// Percorre a estrutura de erros do React Hook Form (campos simples + array de atividades)
+// e devolve uma lista plana de textos para exibir o alerta de resumo no topo do formulário.
 function coletarMensagensErro(errors: FieldErrors<NovoGrupo>): string[] {
   const mensagens: string[] = [];
 
@@ -39,6 +47,11 @@ function coletarMensagensErro(errors: FieldErrors<NovoGrupo>): string[] {
   return mensagens;
 }
 
+// Gerencia estado, validação e envio da criação de grupo:
+// 1. Conecta schemaNovoGrupo ao useForm via zodResolver (mode: 'onTouched' valida ao sair do campo).
+// 2. Controla a lista dinâmica de atividades com useFieldArray (append/remove sem perder textos digitados).
+// 3. Preenche dataInicio como hoje dentro de useEffect para evitar erro de hidratação SSR vs cliente.
+// 4. No submit validado (handleSubmit -> aoEnviar), chama criarNovoGrupo e navega para a página do grupo.
 export function FormularioCriarGrupo() {
   const { usuario } = useAutenticacao();
   const [enviando, setEnviando] = useState(false);
@@ -65,19 +78,26 @@ export function FormularioCriarGrupo() {
     },
   });
 
+  // useFieldArray gera um id único por linha (field.id) e expõe append/remove sincronizados ao form.
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'atividades',
   });
 
+  // Define a data local apenas após montar no cliente: se paraChave(hoje()) rodasse em defaultValues,
+  // o servidor (em UTC) e o navegador (em fuso local) poderiam gerar datas diferentes na hidratação.
   useEffect(() => {
     setValue('dataInicio', paraChave(hoje()), { shouldValidate: false });
   }, [setValue]);
 
+  // watch observa dataInicio em tempo real para atualizar o atributo min do campo "Fim".
   const dataInicioAtual = watch('dataInicio');
   const mensagensResumo = coletarMensagensErro(errors);
   const erroAtividades = errors.atividades?.message ?? errors.atividades?.root?.message;
 
+  // Handler do clique em "Adicionar atividade":
+  // 1. Insere nova linha com pontuação inicial padrão (3) via append.
+  // 2. Usa setTimeout(..., 0) para aguardar o React montar o novo <input> antes de chamar setFocus.
   function adicionarAtividade(): void {
     const novoIndice = fields.length;
     append({ nome: '', pontos: PONTOS_INICIAIS });
@@ -86,6 +106,10 @@ export function FormularioCriarGrupo() {
     }, 0);
   }
 
+  // Handler do submit (só é chamado por handleSubmit depois que o zodResolver aprova todos os campos):
+  // 1. Confere se há usuário autenticado no AuthContext.
+  // 2. Trava o botão via estado "enviando" e chama o serviço criarNovoGrupo.
+  // 3. Em caso de sucesso, redireciona para grupo.html?id=...; se falhar, exibe erroEnvio.
   async function aoEnviar(dados: NovoGrupo): Promise<void> {
     setErroEnvio(null);
 
@@ -110,6 +134,7 @@ export function FormularioCriarGrupo() {
   }
 
   return (
+    // Evento submit passa por handleSubmit(aoEnviar); noValidate desliga balões nativos do navegador
     <form id="form-grupo" className="mt-5 space-y-6" noValidate onSubmit={handleSubmit(aoEnviar)}>
       {mensagensResumo.length > 0 && (
         <div
@@ -122,6 +147,7 @@ export function FormularioCriarGrupo() {
             Revise os campos antes de continuar:
           </p>
           <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-[13px]">
+            {/* .map() renderiza cada mensagem consolidada de validação */}
             {mensagensResumo.map((mensagem, indice) => (
               <li key={`${indice}-${mensagem}`}>{mensagem}</li>
             ))}
@@ -164,6 +190,7 @@ export function FormularioCriarGrupo() {
       <fieldset>
         <legend className="mb-2 text-[15px] font-medium">Categoria</legend>
         <div id="grade-categorias" aria-invalid={Boolean(errors.categoria)}>
+          {/* Controller adapta GradeCategorias (botões customizados sem input nativo) ao React Hook Form */}
           <Controller
             control={control}
             name="categoria"
@@ -254,6 +281,9 @@ export function FormularioCriarGrupo() {
       <fieldset>
         <legend className="mb-2 text-[15px] font-medium">Atividades e pontos</legend>
         <ul id="lista-atividades" className="space-y-2">
+          {/* fields.map() renderiza cada atividade usando key={field.id} (e NUNCA o índice):
+              se a key fosse o índice, apagar uma linha do meio faria o React reaproveitar o DOM
+              errado e misturar valores/foco entre as atividades restantes */}
           {fields.map((field, indice) => {
             const erroNome = errors.atividades?.[indice]?.nome?.message;
             const erroPontos = errors.atividades?.[indice]?.pontos?.message;
@@ -268,6 +298,7 @@ export function FormularioCriarGrupo() {
                     aria-invalid={Boolean(erroNome)}
                     {...register(`atividades.${indice}.nome`)}
                   />
+                  {/* Só permite remover quando há mais de 1 atividade; clique chama remove(indice) */}
                   {fields.length > 1 && (
                     <button
                       type="button"
@@ -287,6 +318,7 @@ export function FormularioCriarGrupo() {
                 )}
                 <div className="mt-2 flex items-center justify-between">
                   <span className="text-[14px] text-ink-2">Pontos por conclusão</span>
+                  {/* Controller liga StepperPontos ao campo numérico atividades.${indice}.pontos */}
                   <Controller
                     control={control}
                     name={`atividades.${indice}.pontos`}

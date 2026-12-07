@@ -1,3 +1,8 @@
+// Arquivo: listagem agrupada por status do período (Em andamento, Não iniciado, Encerrado) ou estado vazio.
+// Task: C-3 (conversão da lista de grupos para React).
+// Rubrica: Componentes React.
+
+// Client Component por compor Icone e CartaoGrupo.
 'use client';
 
 import type { MeuGrupo } from '../../data/consultasGrupos';
@@ -21,6 +26,10 @@ export interface ListaGruposProps {
   grupos: MeuGrupo[];
 }
 
+// Renderiza a coleção de grupos do usuário:
+// 1. Se a lista estiver vazia, mostra o estado inicial orientando a criar grupo ou colar convite.
+// 2. Caso haja grupos, SECOES.map() percorre a ordem fixa das seções, grupos.filter() separa apenas
+//    os grupos daquele status (ocultando seções vazias) e doStatus.map() renderiza cada CartaoGrupo.
 export function ListaGrupos({ grupos }: ListaGruposProps) {
   if (grupos.length === 0) {
     return (
@@ -43,6 +52,7 @@ export function ListaGrupos({ grupos }: ListaGruposProps) {
 
   return (
     <>
+      {/* .map() itera as seções fixas e .filter() seleciona só os grupos cujo status bate com a seção */}
       {SECOES.map((secao) => {
         const doStatus = grupos.filter((g) => g.status === secao.chave);
         if (doStatus.length === 0) return null;
@@ -53,6 +63,7 @@ export function ListaGrupos({ grupos }: ListaGruposProps) {
               {secao.titulo}
             </h2>
             <ul className="divide-y divide-line/70 overflow-hidden rounded-[18px] bg-surface">
+              {/* Usa key={grupo.id} (identificador estável do banco) em vez do índice do array */}
               {doStatus.map((grupo) => (
                 <CartaoGrupo key={grupo.id} grupo={grupo} status={secao.chave} />
               ))}

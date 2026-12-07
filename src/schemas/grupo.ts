@@ -1,8 +1,16 @@
+// Arquivo: schemas Zod de validação para criação de grupo e de suas atividades pontuadas.
+// Task: S1-37 (validar e salvar novo grupo com Zod e React Hook Form).
+// Rubrica: Formulários e validação e Arquitetura Next.js/TS.
+
 import { z } from 'zod';
 import { CATEGORIAS } from '../data/categorias';
 
+// Formato ISO curto AAAA-MM-DD: coincide com o valor nativo de <input type="date">
+// e permite comparar datas como texto na ordem cronológica.
 const REGEX_DATA = /^\d{4}-\d{2}-\d{2}$/;
 
+// Valida cada atividade individual: aplica .trim() antes de .min(1) para rejeitar nomes
+// preenchidos apenas com espaços, e restringe pontos a inteiros de 1 a 10.
 export const schemaAtividade = z.object({
   nome: z
     .string({ error: 'Nome da atividade é obrigatório' })
@@ -16,6 +24,11 @@ export const schemaAtividade = z.object({
     .max(10, 'Pontuação deve ser no máximo 10'),
 });
 
+// Valida o formulário completo de criação de grupo (reutilizado tanto no zodResolver da UI
+// quanto na revalidação defensiva dentro do serviço criarNovoGrupo):
+// 1. Confere limites de texto e valida a categoria contra a lista oficial CATEGORIAS via .includes().
+// 2. Exige entre 1 e 10 atividades válidas.
+// 3. No .refine final, cruza dataFim >= dataInicio e aponta path: ['dataFim'] para exibir o erro no campo Fim.
 export const schemaNovoGrupo = z
   .object({
     nome: z
@@ -49,4 +62,5 @@ export const schemaNovoGrupo = z
     path: ['dataFim'],
   });
 
+// Tipo inferido diretamente do schema para manter formulário e serviço sincronizados sem duplicar tipos.
 export type NovoGrupo = z.infer<typeof schemaNovoGrupo>;

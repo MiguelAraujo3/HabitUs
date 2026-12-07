@@ -1,3 +1,8 @@
+// Arquivo: modal de confirmação de saída do grupo com aviso dinâmico (sair, transferir ou excluir).
+// Task: S1-50 (sair do grupo com transferência automática de liderança ao membro mais antigo).
+// Rubrica: Componentes React e Gerência de estado.
+
+// Client Component pois usa useAutenticacao e dispara a confirmação assíncrona.
 'use client';
 
 import { useAutenticacao } from '../../contexts/AuthContext';
@@ -6,6 +11,8 @@ import { decidirSaida, type DecisaoSaida } from '../../rules/donoGrupo';
 import { sairDoGrupo } from '../../services/gruposDono';
 import { JanelaConfirmacaoGrupo } from './JanelaConfirmacaoGrupo';
 
+// Recebe grupo, membros, nomeSucessor e meusPontos por props em vez de buscar no DOM da tela,
+// mantendo a modal determinística e fácil de reutilizar.
 export interface JanelaSairDoGrupoProps {
   aberta: boolean;
   aoFechar: () => void;
@@ -16,6 +23,11 @@ export interface JanelaSairDoGrupoProps {
   meusPontos: number;
 }
 
+// Antecipa e confirma a saída do usuário do grupo:
+// 1. Reutiliza a regra pura decidirSaida na renderização para descobrir se a saída será comum,
+//    com transferência de dono ou com exclusão do grupo (ajustando título, botão e texto de alerta).
+// 2. Ao confirmar, chama sairDoGrupo no serviço (que recalcula a mesma regra com dados atuais do banco).
+// 3. Devolve resultado.tipo em aoConcluir para que a página pai saiba para onde redirecionar.
 export function JanelaSairDoGrupo({
   aberta,
   aoFechar,

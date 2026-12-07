@@ -1,3 +1,8 @@
+// Arquivo: formulário compacto na página de grupos para entrar usando código ou link de convite.
+// Task: C-3 (lista de grupos em React com campo de código) e S1-54 (entrada por convite).
+// Rubrica: Formulários e validação, Componentes React e Gerência de estado.
+
+// Client Component pois usa useForm, zodResolver, watch e redirecionamento por window.location.
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,6 +12,10 @@ import { schemaCodigoConvite, type CodigoConviteForm } from '../../schemas/convi
 import { CLASSE_INPUT, classeBotao } from '../ui';
 import { Icone } from './Icone';
 
+// Valida o código/link digitado antes de navegar para a tela de convite:
+// 1. Conecta schemaCodigoConvite ao useForm via zodResolver.
+// 2. Observa o campo com watch('codigo') para manter o botão "Entrar" desabilitado enquanto vazio.
+// 3. No submit aprovado (handleSubmit -> aoEnviar), normaliza com extrairCodigo e abre convite.html?codigo=...
 export function FormularioCodigoConvite() {
   const {
     register,
@@ -21,6 +30,7 @@ export function FormularioCodigoConvite() {
   const codigoAtual = watch('codigo');
   const vazio = codigoAtual.trim() === '';
 
+  // Handler do submit: extrai apenas os 8 caracteres normalizados mesmo se o usuário colou um link inteiro.
   function aoEnviar(dados: CodigoConviteForm): void {
     const codigo = extrairCodigo(dados.codigo);
     if (codigo) {
@@ -29,6 +39,7 @@ export function FormularioCodigoConvite() {
   }
 
   return (
+    // Evento submit tratado por handleSubmit(aoEnviar); se inválido, errors.codigo exibe o alerta abaixo
     <form className="mt-4 flex flex-col gap-2" onSubmit={handleSubmit(aoEnviar)} noValidate>
       <div className="flex gap-2">
         <label htmlFor="codigo-convite" className="sr-only">
