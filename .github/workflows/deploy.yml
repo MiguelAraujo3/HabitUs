@@ -3,10 +3,12 @@ name: Deploy no GitHub Pages
 on:
   push:
     branches: ['master']
+  workflow_dispatch:
 
 env:
   NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://hazarlqbdwgjpkzfsnqt.supabase.co' }}
   NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_CG-Kq5WgfvMq3oyDXXP-xA_RUqdmxRU' }}
+  NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
 
 permissions:
   contents: read
@@ -42,13 +44,16 @@ jobs:
       - name: Compilar projeto
         run: npm run build
 
+      - name: Garantir .nojekyll para servir _next/
+        run: touch out/.nojekyll
+
       - name: Configurar Pages
         uses: actions/configure-pages@v4
 
       - name: Enviar artefatos de build
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './dist'
+          path: './out'
 
       - name: Publicar no GitHub Pages
         id: deployment

@@ -5,9 +5,11 @@
 // Client Component pois usa useAutenticacao, useState, useEffect, localStorage e window.location.
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAutenticacao } from '../../contexts/AuthContext';
 import { listarMeusGrupos, type MeuGrupo } from '../../data/consultasGrupos';
+import { comBasePath } from '../../lib/basePath';
 import { classeBotao } from '../ui';
 import { FormularioCodigoConvite } from './FormularioCodigoConvite';
 import { Icone } from './Icone';
@@ -25,6 +27,7 @@ type EstadoListaGrupos =
 // 3. Permite repetir a consulta incrementando o estado "tentativa" no clique em "Tentar de novo".
 // 4. Mantém FormularioCodigoConvite sempre abaixo da lista para entrada rápida em novos grupos.
 export function TelaGrupos() {
+  const pathname = usePathname();
   const { usuario, carregando: carregandoAuth } = useAutenticacao();
   const [estado, setEstado] = useState<EstadoListaGrupos>({ tipo: 'carregando' });
   const [tentativa, setTentativa] = useState(0);
@@ -33,8 +36,8 @@ export function TelaGrupos() {
     if (carregandoAuth) return;
 
     if (!usuario) {
-      localStorage.setItem('destinoLogin', window.location.href);
-      window.location.href = '/index.html';
+      localStorage.setItem('destinoLogin', pathname + window.location.search);
+      window.location.href = comBasePath('/index.html');
       return;
     }
 
@@ -58,7 +61,7 @@ export function TelaGrupos() {
     return () => {
       cancelado = true;
     };
-  }, [carregandoAuth, usuario, tentativa]);
+  }, [carregandoAuth, usuario, tentativa, pathname]);
 
   return (
     <>

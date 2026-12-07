@@ -1,4 +1,5 @@
 import { exigirLogin } from '../components/auth';
+import { comBasePath } from '../lib/basePath';
 import {
   obterUsuarioAtual,
   updateUser,
@@ -238,7 +239,7 @@ if (autorizado) {
 
     try {
       await encerrarSessao();
-      window.location.href = '/index.html';
+      window.location.href = comBasePath('/index.html');
     } catch {
       botaoSair.disabled = false;
       botaoSair.textContent = 'Tentar sair novamente';

@@ -130,6 +130,15 @@ erros += await executarEncerramento();
 
 console.log();
 console.log('========================================');
+console.log('TESTES DE BASEPATH (EXPORT ESTÁTICO)');
+console.log('========================================');
+console.log();
+
+const { executarBasePath } = await import('./unit/basePath.test.js');
+erros += await executarBasePath();
+
+console.log();
+console.log('========================================');
 console.log(erros === 0 ? 'TESTES CONCLUÍDOS COM SUCESSO' : `${erros} teste(s) falharam`);
 console.log('========================================');
 process.exit(erros > 0 ? 1 : 0);

@@ -7,11 +7,13 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { MenuPrincipal } from '../../components/MenuPrincipal';
 import { CabecalhoPagina } from '../../components/grupos/CabecalhoPagina';
 import { FormularioCriarGrupo } from '../../components/grupos/FormularioCriarGrupo';
 import { PainelHabitosDeHoje } from '../../components/habitos/PainelHabitosDeHoje';
 import { useAutenticacao } from '../../contexts/AuthContext';
+import { comBasePath } from '../../lib/basePath';
 
 // Monta o layout da tela de criação de grupo e protege a rota contra acesso anônimo:
 // 1. Consome { usuario, carregando } do AuthContext via hook useAutenticacao.
@@ -20,12 +22,13 @@ import { useAutenticacao } from '../../contexts/AuthContext';
 // 3. Só renderiza CabecalhoPagina e FormularioCriarGrupo quando a sessão está confirmada.
 export default function PaginaCriarGrupo() {
   const { usuario, carregando } = useAutenticacao();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (carregando || usuario) return;
-    localStorage.setItem('destinoLogin', window.location.href);
-    window.location.href = '/index.html';
-  }, [carregando, usuario]);
+    localStorage.setItem('destinoLogin', pathname + window.location.search);
+    window.location.href = comBasePath('/index.html');
+  }, [carregando, usuario, pathname]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg font-sans">

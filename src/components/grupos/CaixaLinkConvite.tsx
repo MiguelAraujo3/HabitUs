@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { BASE_PATH } from '../../lib/basePath';
 import { montarLinkConvite } from '../../rules/codigoConvite';
 import { copiarTexto } from '../grupos';
 import { classeBotao } from '../ui';
@@ -22,7 +23,7 @@ export function CaixaLinkConvite({ codigo }: CaixaLinkConviteProps) {
   const temporizadorRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setLink(montarLinkConvite(codigo, window.location.origin));
+    setLink(montarLinkConvite(codigo, window.location.origin + BASE_PATH));
   }, [codigo]);
 
   useEffect(() => {

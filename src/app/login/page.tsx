@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAutenticacao } from '../../contexts/AuthContext';
+import { comBasePath } from '../../lib/basePath';
 import { entrar, createUser } from '../../services/index';
 import {
   schemaLogin,
@@ -180,7 +181,7 @@ export default function LoginPage() {
     <main className="min-h-screen flex items-center justify-center p-4">
       <div className="auth-card p-8 rounded-xl shadow-2xl w-full max-w-md border border-brand-blue">
         <h1 className="mb-8 mx-auto w-full max-w-64">
-          <img src="/images/logo.png" alt="HabitUs" className="block h-auto w-full" />
+          <img src={comBasePath('/images/logo.png')} alt="HabitUs" className="block h-auto w-full" />
         </h1>
         {modo === 'login' ? (
           <FormLogin onSucesso={concluir} onTrocar={() => setModo('cadastro')} />

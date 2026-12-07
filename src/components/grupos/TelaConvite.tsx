@@ -5,9 +5,10 @@
 // Client Component pois usa useSearchParams, useAutenticacao, useState, useEffect, localStorage e window.
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAutenticacao } from '../../contexts/AuthContext';
+import { comBasePath } from '../../lib/basePath';
 import type { Grupo } from '../../data/modelo';
 import type { EstadoConvite } from '../../rules/convite';
 import { consultarConvite, entrarNoGrupo } from '../../services/convites';
@@ -26,6 +27,7 @@ type EstadoTela =
 // 3. Consulta o serviço consultarConvite em useEffect com flag de cancelamento contra condições de corrida.
 // 4. Exibe o CartaoEstadoConvite adequado e, no clique em "Entrar no grupo", chama entrarNoGrupo.
 export function TelaConvite() {
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const codigo = searchParams.get('codigo');
   const { usuario, carregando: carregandoAuth } = useAutenticacao();
@@ -40,8 +42,8 @@ export function TelaConvite() {
     if (carregandoAuth) return;
 
     if (!usuario) {
-      localStorage.setItem('destinoLogin', window.location.href);
-      window.location.href = '/index.html';
+      localStorage.setItem('destinoLogin', pathname + window.location.search);
+      window.location.href = comBasePath('/index.html');
       return;
     }
 
@@ -71,7 +73,7 @@ export function TelaConvite() {
     return () => {
       cancelado = true;
     };
-  }, [carregandoAuth, usuario, codigo, tentativa]);
+  }, [carregandoAuth, usuario, codigo, tentativa, pathname]);
 
   // Handler do clique em "Entrar no grupo":
   // 1. Evita submissão duplicada se já estiver enviando.
@@ -228,7 +230,7 @@ export function TelaConvite() {
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <a href="habitos.html" className="mb-8">
         <img
-          src="/images/logo.png"
+          src={comBasePath('/images/logo.png')}
           alt="HabitUs"
           className="block h-auto w-[154px] max-w-full"
         />

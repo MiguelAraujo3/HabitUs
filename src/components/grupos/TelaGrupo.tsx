@@ -4,6 +4,7 @@
 
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAutenticacao } from '../../contexts/AuthContext';
@@ -121,9 +122,9 @@ export function TelaGrupo() {
             titulo="Grupo não informado"
             texto="Falta o parâmetro ?id= na URL. Volte para a lista de grupos e escolha um grupo."
             acao={
-              <a href="/grupos" className={classeBotao('primary', 'padrao')}>
+              <Link href="/grupos" className={classeBotao('primary', 'padrao')}>
                 Voltar para Grupos
-              </a>
+              </Link>
             }
           />
         </div>
@@ -141,9 +142,9 @@ export function TelaGrupo() {
             titulo="Grupo não encontrado"
             texto="Esse grupo não existe ou você não tem acesso. Volte para a lista de grupos."
             acao={
-              <a href="/grupos" className={classeBotao('primary', 'padrao')}>
+              <Link href="/grupos" className={classeBotao('primary', 'padrao')}>
                 Voltar para Grupos
-              </a>
+              </Link>
             }
           />
         </div>
@@ -169,9 +170,9 @@ export function TelaGrupo() {
                 >
                   Tentar de novo
                 </button>
-                <a href="/grupos" className={classeBotao('secondary', 'padrao')}>
+                <Link href="/grupos" className={classeBotao('secondary', 'padrao')}>
                   Voltar para Grupos
-                </a>
+                </Link>
               </>
             }
           />
