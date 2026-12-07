@@ -249,6 +249,8 @@ export function TelaGrupo() {
             encerrado={encerrado}
             status={status}
             aoPostar={abrirPostar}
+            podeExcluir={dados.souDono && !encerrado}
+            aoConcluir={recarregar}
           />
         )}
         {abaAtual === 'ranking' && <PainelRanking dados={dados} />}
