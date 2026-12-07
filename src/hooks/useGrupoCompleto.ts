@@ -53,7 +53,12 @@ export function useGrupoCompleto(id: string | null): RetornoGrupoCompleto {
     if (carregandoAuth || !usuario) return;
 
     let cancelado = false;
-    setEstado({ tipo: 'carregando' });
+    // Mantém os dados já carregados do mesmo grupo visíveis durante recarregar(), sem piscar a tela.
+    setEstado((atual) =>
+      atual.tipo === 'pronto' && atual.dados.grupo.id === idLimpo
+        ? atual
+        : { tipo: 'carregando' },
+    );
 
     const usuarioAtual = usuario;
 

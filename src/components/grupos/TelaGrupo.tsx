@@ -4,21 +4,38 @@
 
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useAutenticacao } from '../../contexts/AuthContext';
+import type { PessoaGrupo } from '../../data/consultasGrupos';
+import type { Atividade } from '../../data/modelo';
 import { useGrupoCompleto } from '../../hooks/useGrupoCompleto';
+import { decidirSaida, podeGerenciar } from '../../rules/donoGrupo';
 import { grupoEncerrado } from '../../rules/encerramento';
+import type { StatusPeriodo } from '../../utils/periodo';
 import { classeBotao } from '../ui';
 import { AbasGrupo, type OpcaoAbaGrupo } from './AbasGrupo';
 import { CabecalhoPagina } from './CabecalhoPagina';
 import { EstadoVazio } from './EstadoVazio';
 import { Icone } from './Icone';
+import { JanelaGerenciarGrupo } from './JanelaGerenciarGrupo';
+import { JanelaPostarConclusao } from './JanelaPostarConclusao';
+import { JanelaRemoverMembro } from './JanelaRemoverMembro';
+import { JanelaSairDoGrupo } from './JanelaSairDoGrupo';
 import { PainelAtividades } from './PainelAtividades';
+import { PainelFeed } from './PainelFeed';
 import { PainelMembros } from './PainelMembros';
 import { PainelRanking } from './PainelRanking';
 import { ResumoGrupo } from './ResumoGrupo';
 
 type AbaGrupo = 'feed' | 'ranking' | 'atividades' | 'membros';
+
+type JanelaAtiva =
+  | { tipo: 'nenhuma' }
+  | { tipo: 'gerenciar' }
+  | { tipo: 'postar' }
+  | { tipo: 'sair' }
+  | { tipo: 'remover'; pessoa: PessoaGrupo };
 
 const OPCOES_ABAS: ReadonlyArray<OpcaoAbaGrupo<AbaGrupo>> = [
   { id: 'feed', rotulo: 'Feed' },
@@ -36,14 +53,17 @@ function lerAbaValida(valor: string | null): AbaGrupo {
   return 'feed';
 }
 
-// Coordena leitura de ?id e ?aba, carregamento via useGrupoCompleto e troca de abas com replaceState.
+// Coordena leitura de ?id e ?aba, carregamento via useGrupoCompleto, troca de abas e modais do grupo.
 export function TelaGrupo() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   const abaParam = searchParams.get('aba');
 
+  const { usuario } = useAutenticacao();
   const { estado, recarregar } = useGrupoCompleto(id);
   const [abaAtual, setAbaAtual] = useState<AbaGrupo>(() => lerAbaValida(abaParam));
+  const [janela, setJanela] = useState<JanelaAtiva>({ tipo: 'nenhuma' });
 
   useEffect(() => {
     if (abaParam !== null) {
@@ -160,9 +180,35 @@ export function TelaGrupo() {
     );
   }
 
-  const { dados } = estado;
+  const { dados, postagens } = estado;
   const encerrado = grupoEncerrado(dados.grupo) || dados.status === 'encerrado';
+  const status: StatusPeriodo = encerrado ? 'encerrado' : dados.status;
+  const idUsuarioAtual = usuario?.id ?? '';
   const meusPontos = dados.pessoas.find((p) => p.voce)?.pontos ?? 0;
+  const mostrarGerenciar = !encerrado && podeGerenciar(dados.grupo, idUsuarioAtual);
+
+  const atividadesModelo: Atividade[] = dados.atividades.map((atividade) => ({
+    id: atividade.id,
+    idGrupo: dados.grupo.id,
+    nome: atividade.nome,
+    pontos: atividade.pontos,
+  }));
+
+  const decisaoSaida = decidirSaida(dados.grupo, dados.membros, idUsuarioAtual);
+  const nomeSucessor =
+    decisaoSaida.tipo === 'transferir'
+      ? dados.pessoas.find((p) => p.idUsuario === decisaoSaida.idNovoDono)?.nome
+      : undefined;
+
+  function fecharJanela(): void {
+    setJanela({ tipo: 'nenhuma' });
+  }
+
+  function abrirPostar(): void {
+    if (!encerrado && status === 'andamento') {
+      setJanela({ tipo: 'postar' });
+    }
+  }
 
   return (
     <>
@@ -170,11 +216,11 @@ export function TelaGrupo() {
         titulo={dados.grupo.nome}
         voltarPara="/grupos"
         direita={
-          dados.souDono && !encerrado ? (
+          mostrarGerenciar ? (
             <button
               type="button"
               aria-label="Gerenciar grupo"
-              onClick={() => {}}
+              onClick={() => setJanela({ tipo: 'gerenciar' })}
               className="press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium text-action hover:bg-action-tint"
             >
               <Icone nome="Settings" tamanho={18} />
@@ -184,7 +230,7 @@ export function TelaGrupo() {
         }
       />
 
-      <ResumoGrupo dados={dados} meusPontos={meusPontos} aoPostar={() => {}} />
+      <ResumoGrupo dados={dados} meusPontos={meusPontos} aoPostar={abrirPostar} />
 
       <div className="sticky top-14 z-10 -mx-4 bg-bg/92 px-4 py-2 backdrop-blur-lg md:mx-0">
         <AbasGrupo
@@ -197,13 +243,71 @@ export function TelaGrupo() {
       </div>
 
       <div className="mt-3" role="tabpanel">
-        {abaAtual === 'feed' && <EstadoVazio titulo="Em conversão" />}
+        {abaAtual === 'feed' && (
+          <PainelFeed
+            postagens={postagens}
+            encerrado={encerrado}
+            status={status}
+            aoPostar={abrirPostar}
+          />
+        )}
         {abaAtual === 'ranking' && <PainelRanking dados={dados} />}
         {abaAtual === 'atividades' && <PainelAtividades atividades={dados.atividades} />}
         {abaAtual === 'membros' && (
-          <PainelMembros dados={dados} aoRemover={() => {}} aoSair={() => {}} />
+          <PainelMembros
+            dados={dados}
+            aoRemover={(pessoa) => setJanela({ tipo: 'remover', pessoa })}
+            aoSair={() => setJanela({ tipo: 'sair' })}
+          />
         )}
       </div>
+
+      <JanelaPostarConclusao
+        aberta={janela.tipo === 'postar'}
+        aoFechar={fecharJanela}
+        grupo={dados.grupo}
+        atividades={dados.atividades}
+        conclusoes={dados.conclusoes}
+        aoPublicar={recarregar}
+      />
+
+      <JanelaGerenciarGrupo
+        aberta={janela.tipo === 'gerenciar'}
+        aoFechar={fecharJanela}
+        grupo={dados.grupo}
+        atividades={atividadesModelo}
+        quantidadeMembros={dados.quantidadeMembros}
+        aoConcluir={recarregar}
+        aoExcluido={() => router.push('/grupos')}
+      />
+
+      <JanelaSairDoGrupo
+        aberta={janela.tipo === 'sair'}
+        aoFechar={fecharJanela}
+        aoConcluir={() => {
+          fecharJanela();
+          router.push('/grupos');
+        }}
+        grupo={dados.grupo}
+        membros={dados.membros}
+        nomeSucessor={nomeSucessor}
+        meusPontos={meusPontos}
+      />
+
+      <JanelaRemoverMembro
+        aberta={janela.tipo === 'remover'}
+        aoFechar={fecharJanela}
+        aoConcluir={() => {
+          fecharJanela();
+          recarregar();
+        }}
+        idGrupo={dados.grupo.id}
+        membro={
+          janela.tipo === 'remover'
+            ? { id: janela.pessoa.idMembro, nome: janela.pessoa.nome }
+            : { id: '', nome: '' }
+        }
+      />
     </>
   );
 }

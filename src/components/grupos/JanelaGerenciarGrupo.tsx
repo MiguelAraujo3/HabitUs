@@ -28,6 +28,7 @@ export interface JanelaGerenciarGrupoProps {
   atividades: Atividade[];
   quantidadeMembros: number;
   aoConcluir: () => void;
+  aoExcluido?: () => void;
 }
 
 const CLASSE_ERRO = 'mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-danger';
@@ -248,6 +249,7 @@ export function JanelaGerenciarGrupo({
   atividades,
   quantidadeMembros,
   aoConcluir,
+  aoExcluido,
 }: JanelaGerenciarGrupoProps) {
   const [excluindo, setExcluindo] = useState(false);
 
@@ -273,7 +275,11 @@ export function JanelaGerenciarGrupo({
         aoFechar={() => setExcluindo(false)}
         aoConcluir={() => {
           setExcluindo(false);
-          aoConcluir();
+          if (aoExcluido) {
+            aoExcluido();
+          } else {
+            aoConcluir();
+          }
           aoFechar();
         }}
         grupo={{ id: grupo.id, nome: grupo.nome }}
