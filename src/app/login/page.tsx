@@ -80,8 +80,7 @@ function FormLogin({ onSucesso, onTrocar }: PropsForm) {
       <button type="submit" disabled={isSubmitting} className={classeBotao}>
         {isSubmitting ? 'ENTRANDO...' : 'ENTRAR'}
       </button>
-      <div className="flex items-center justify-between mt-6 text-sm">
-        <a href="#" className={classeLink}>Esqueceu a senha?</a>
+      <div className="mt-6 flex justify-center text-sm">
         <button type="button" onClick={onTrocar} className={classeLink}>
           Faça o seu registo
         </button>
