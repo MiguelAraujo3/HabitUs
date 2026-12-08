@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -112,7 +113,16 @@ export function CartaoPostagem({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-semibold">{nomeAutor}</span>
+          <Link
+            href={
+              ehAutor
+                ? '/perfil'
+                : `/perfil?usuario=${encodeURIComponent(usernameAutor)}`
+            }
+            className="truncate text-sm font-semibold text-gray-900 hover:text-blue-700 hover:underline"
+          >
+            {nomeAutor}
+          </Link>
           <span className="text-xs text-gray-500">
             @{usernameAutor} · {formatarTempo(postagem.dataHora)}
           </span>
