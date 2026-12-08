@@ -110,7 +110,7 @@ node tests/test-runner.js  # Run all tests
 - **PROIBIDO**: React, Supabase e jQuery.
 - **TYPESCRIPT** (aprovado em 2026-10-28): migração gradual em 5 fases — 1. Preparar (`tsc` + `tsconfig.json` com `allowJs`), 2. Verificar JS (`checkJs` + JSDoc), 3. Renomear `.js` para `.ts` (das folhas ao topo), 4. Endurecer (`strict` por etapas), 5. Manter (CI, lint e sem novos `.js`). Rode `npm run typecheck` para verificar os tipos; ele é separado do `npm run build`.
 - **TAILWIND**: já instalado via npm, mantido por enquanto; **NÃO adicionar outras bibliotecas**. Se o professor não aceitar o Tailwind, ele será removido depois, então prefira classes simples e evite `@apply` complexo.
-- **BASE DO VITE**: o site publica em `/habit-tracker/` (GitHub Pages). **Nunca** escrever caminhos absolutos como `/habit-tracker/...` ou `/`; usar `import.meta.env.BASE_URL`.
+- **BASE DO NEXT.JS**: o site publica em `/HabitUs/` (GitHub Pages). O workflow define `NEXT_PUBLIC_BASE_PATH`; use `appPath()` para URLs estáticas/absolutas e os caminhos normais do Next em `Link` e `router`.
 - **BRANCH BASE**: `develop`. Todo push na `develop` publica o site; `npm run build` tem que passar sempre.
 
 ## References

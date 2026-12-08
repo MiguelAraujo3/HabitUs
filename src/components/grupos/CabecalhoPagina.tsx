@@ -6,6 +6,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { appPath } from '../../utils/appPath';
 import { Icone } from './Icone';
 
 export interface CabecalhoPaginaProps {
@@ -20,7 +21,7 @@ export function CabecalhoPagina({ titulo, voltarPara, direita }: CabecalhoPagina
   return (
     <header className="sticky top-0 z-20 -mx-4 flex min-h-14 items-center gap-1 border-b border-line/70 bg-bg/92 px-2 backdrop-blur-lg md:mx-0 md:rounded-b-[14px] md:px-2">
       <a
-        href={voltarPara}
+        href={appPath(voltarPara)}
         aria-label="Voltar"
         className="press flex min-h-11 items-center gap-1 rounded-full px-3 text-[16px] font-medium text-action hover:bg-action-tint"
       >

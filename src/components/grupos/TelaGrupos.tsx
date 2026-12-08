@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { useAutenticacao } from '../../contexts/AuthContext';
 import { listarMeusGrupos, type MeuGrupo } from '../../data/consultasGrupos';
+import { appPath } from '../../utils/appPath';
 import { classeBotao } from '../ui';
 import { FormularioCodigoConvite } from './FormularioCodigoConvite';
 import { Icone } from './Icone';
@@ -34,7 +35,7 @@ export function TelaGrupos() {
 
     if (!usuario) {
       localStorage.setItem('destinoLogin', window.location.href);
-      window.location.href = '/index.html';
+      window.location.href = appPath('/login/');
       return;
     }
 
@@ -66,7 +67,7 @@ export function TelaGrupos() {
         <div className="min-w-0">
           <h1 className="text-[34px] leading-[41px] font-bold tracking-[-0.02em]">Grupos</h1>
         </div>
-        <a href="criar-grupo.html" className={classeBotao('primary', 'm')}>
+        <a href={appPath('/criar-grupo/')} className={classeBotao('primary', 'm')}>
           <Icone nome="Plus" tamanho={18} />
           <span>Criar grupo</span>
         </a>

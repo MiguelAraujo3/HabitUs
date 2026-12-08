@@ -14,6 +14,7 @@ import type { ComentarioConclusaoGrupo, DadosPostagemGrupo } from '../grupos';
 import { classeBotao, juntar, mostrarToast } from '../ui';
 import { AvatarIniciais } from './AvatarIniciais';
 import { Icone } from './Icone';
+import { appPath } from '../../utils/appPath';
 
 export interface CartaoPostagemGrupoProps {
   post: DadosPostagemGrupo;
@@ -26,7 +27,9 @@ export interface CartaoPostagemGrupoProps {
 // Equivalente React de criarCartaoPostagem (src/components/grupos.ts) para ConclusaoGrupo:
 // mantém curtida otimista com reversão em falha e comentários persistidos por idConclusaoGrupo.
 export function CartaoPostagemGrupo({ post, podeExcluir = false, aoConcluir }: CartaoPostagemGrupoProps) {
-  const destino = post.voce ? 'perfil.html' : `perfil.html?usuario=${encodeURIComponent(post.usuario)}`;
+  const destino = appPath(
+    post.voce ? '/perfil/' : `/perfil/?usuario=${encodeURIComponent(post.usuario)}`,
+  );
   const devePersistir = Boolean(post.id && post.idUsuarioAtual && post.persistirNoBanco !== false);
 
   const [curtidas, setCurtidas] = useState<number>(post.curtidas ?? 0);

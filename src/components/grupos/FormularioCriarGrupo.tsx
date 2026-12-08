@@ -13,6 +13,7 @@ import { useAutenticacao } from '../../contexts/AuthContext';
 import { schemaNovoGrupo, type NovoGrupo } from '../../schemas/grupo';
 import { criarNovoGrupo } from '../../services/grupos';
 import { hoje, paraChave } from '../../utils/datas';
+import { appPath } from '../../utils/appPath';
 import { CLASSE_INPUT, juntar } from '../ui';
 import { GradeCategorias } from './GradeCategorias';
 import { Icone } from './Icone';
@@ -109,7 +110,7 @@ export function FormularioCriarGrupo() {
   // Handler do submit (só é chamado por handleSubmit depois que o zodResolver aprova todos os campos):
   // 1. Confere se há usuário autenticado no AuthContext.
   // 2. Trava o botão via estado "enviando" e chama o serviço criarNovoGrupo.
-  // 3. Em caso de sucesso, redireciona para grupo.html?id=...; se falhar, exibe erroEnvio.
+  // 3. Em caso de sucesso, redireciona para a página do grupo; se falhar, exibe erroEnvio.
   async function aoEnviar(dados: NovoGrupo): Promise<void> {
     setErroEnvio(null);
 
@@ -121,7 +122,7 @@ export function FormularioCriarGrupo() {
     setEnviando(true);
     try {
       const grupoCriado = await criarNovoGrupo(dados, usuario.id);
-      window.location.assign(`grupo.html?id=${encodeURIComponent(grupoCriado.id)}`);
+      window.location.assign(appPath(`/grupo/?id=${encodeURIComponent(grupoCriado.id)}`));
     } catch (erro) {
       const mensagem =
         erro instanceof Error && erro.message.trim().length > 0

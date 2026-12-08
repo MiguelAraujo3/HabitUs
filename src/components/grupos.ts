@@ -2,6 +2,7 @@
 // Os antigos construtores DOM imperativos foram migrados para componentes React em src/components/grupos/*.tsx.
 
 import { formatarDia } from '../utils/periodo';
+import { APP_BASE_PATH } from '../utils/appPath';
 import { montarLinkConvite as montarLinkConvitePuro } from '../rules/codigoConvite';
 
 export type { PessoaComPontos, PessoaComPosicao } from '../rules/ranking';
@@ -45,9 +46,9 @@ export function textoPeriodo(dataInicio: string, dataFim: string): string {
   return `${formatarDia(dataInicio)} – ${formatarDia(dataFim)}`;
 }
 
-// Link de convite do grupo: convite.html?codigo=CÓDIGO (mesma pasta da página atual).
+// Link de convite do grupo sob a base pública da aplicação.
 export function montarLinkConvite(codigo: string): string {
-  const baseUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+  const baseUrl = `${window.location.origin}${APP_BASE_PATH}/`;
   return montarLinkConvitePuro(codigo, baseUrl);
 }
 
