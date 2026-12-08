@@ -7,20 +7,29 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { criar as criarComentario } from '../../data/comentarios';
 import { alternarCurtidaConclusaoGrupo } from '../../data/curtidas';
+import * as repoConclusoesGrupo from '../../data/conclusoesGrupo';
+import { JanelaConfirmacaoGrupo } from './JanelaConfirmacaoGrupo';
 import { formatarTempo } from '../feed/formatarTempo';
 import type { ComentarioConclusaoGrupo, DadosPostagemGrupo } from '../grupos';
 import { classeBotao, juntar, mostrarToast } from '../ui';
 import { AvatarIniciais } from './AvatarIniciais';
 import { Icone } from './Icone';
+import { appPath } from '../../utils/appPath';
 
 export interface CartaoPostagemGrupoProps {
   post: DadosPostagemGrupo;
+  // S1-49: só dono + grupo aberto; quem chama passa dados.souDono && !encerrado.
+  podeExcluir?: boolean;
+  // Chamado após excluir (recarregar); ranking/feed recalculados das conclusões.
+  aoConcluir?: () => void;
 }
 
 // Equivalente React de criarCartaoPostagem (src/components/grupos.ts) para ConclusaoGrupo:
 // mantém curtida otimista com reversão em falha e comentários persistidos por idConclusaoGrupo.
-export function CartaoPostagemGrupo({ post }: CartaoPostagemGrupoProps) {
-  const destino = post.voce ? 'perfil.html' : `perfil.html?usuario=${encodeURIComponent(post.usuario)}`;
+export function CartaoPostagemGrupo({ post, podeExcluir = false, aoConcluir }: CartaoPostagemGrupoProps) {
+  const destino = appPath(
+    post.voce ? '/perfil/' : `/perfil/?usuario=${encodeURIComponent(post.usuario)}`,
+  );
   const devePersistir = Boolean(post.id && post.idUsuarioAtual && post.persistirNoBanco !== false);
 
   const [curtidas, setCurtidas] = useState<number>(post.curtidas ?? 0);
@@ -38,6 +47,8 @@ export function CartaoPostagemGrupo({ post }: CartaoPostagemGrupoProps) {
   const [textoComentario, setTextoComentario] = useState('');
   const [enviandoComentario, setEnviandoComentario] = useState(false);
   const [erroComentario, setErroComentario] = useState('');
+  // S1-49: janela de confirmação + exclusão real da conclusão.
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
   const inputComentarioRef = useRef<HTMLInputElement>(null);
 
@@ -46,6 +57,14 @@ export function CartaoPostagemGrupo({ post }: CartaoPostagemGrupoProps) {
       inputComentarioRef.current?.focus();
     }
   }, [comentariosAbertos]);
+
+  // S1-49: exclusão real da conclusão. Pontos descontam sozinhos (ranking é derivado), pai recarrega.
+  async function confirmarExclusao(): Promise<void> {
+    if (!post.id) throw new Error('Conclusão sem identificador; não é possível excluir.');
+    await repoConclusoesGrupo.excluir(post.id);
+    aoConcluir?.();
+    setConfirmandoExclusao(false);
+  }
 
   async function aoCurtir(): Promise<void> {
     if (curtindo) return;
@@ -145,6 +164,17 @@ export function CartaoPostagemGrupo({ post }: CartaoPostagemGrupoProps) {
           </a>
           <p className="truncate text-[13px] text-ink-2">{`@${post.usuario} · ${post.quando}`}</p>
         </div>
+        {podeExcluir && post.id && (
+          <button
+            type="button"
+            onClick={() => setConfirmandoExclusao(true)}
+            className="press flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-danger-tint hover:text-danger"
+            aria-label="Excluir conclusão"
+            title="Excluir conclusão"
+          >
+            <Icone nome="Trash2" tamanho={19} />
+          </button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 px-4">
@@ -264,6 +294,20 @@ export function CartaoPostagemGrupo({ post }: CartaoPostagemGrupoProps) {
           </form>
         </div>
       )}
+
+      {/* S1-49: confirmação; excluir conclusão recalcula pontos; ranking é derivado. */}
+      <JanelaConfirmacaoGrupo
+        aberta={confirmandoExclusao}
+        aoFechar={() => setConfirmandoExclusao(false)}
+        titulo="Excluir conclusão?"
+        textoConfirmar="Excluir conclusão"
+        aoConfirmar={confirmarExclusao}
+      >
+        <p>
+          Os <strong className="font-semibold text-ink">{post.pontos} pontos</strong> desta conclusão
+          saem do ranking. Essa ação é permanente.
+        </p>
+      </JanelaConfirmacaoGrupo>
     </article>
   );
 }

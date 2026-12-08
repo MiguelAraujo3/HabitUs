@@ -35,6 +35,48 @@ interface LinhaPerfil {
   descricao: string;
   criado_em: string;
 }
+// Linha mínima para a busca de usuários no Feed (componente remoto BuscaUsuarios).
+interface LinhaBusca {
+  id: string;
+  nome: string;
+  username: string;
+  descricao: string;
+}
+
+const COLUNAS_BUSCA = 'id, nome, username, descricao';
+
+function linhaParaBusca(linha: LinhaBusca): UsuarioBusca {
+  return {
+    id: linha.id,
+    name: linha.nome,
+    username: linha.username,
+    profileDescription: linha.descricao ?? '',
+  };
+}
+
+// Busca por @usuário ou nome (ILIKE), retorna lista pronta em camelCase. Não inclui dados privados (e-mail/senha).
+export async function buscarUsuarios(termo: string, limite = 20): Promise<UsuarioBusca[]> {
+  const limpo = termo.trim().replace(/^@+/, '');
+  if (!limpo) return [];
+
+  const padrao = `%${limpo}%`;
+
+  // Duas consultas paralelas evitam `.or()` com escape frágil; merge por id.
+  const [porUsername, porNome] = await Promise.all([
+    supabase.from('perfis').select(COLUNAS_BUSCA).ilike('username', padrao).limit(limite),
+    supabase.from('perfis').select(COLUNAS_BUSCA).ilike('nome', padrao).limit(limite),
+  ]);
+
+  if (porUsername.error) throw erroDoBanco(porUsername.error, 'buscar usuários por nome de usuário');
+  if (porNome.error) throw erroDoBanco(porNome.error, 'buscar usuários por nome');
+
+  const porId = new Map<string, UsuarioBusca>();
+  for (const linha of (porUsername.data ?? []) as LinhaBusca[]) porId.set(linha.id, linhaParaBusca(linha));
+  for (const linha of (porNome.data ?? []) as LinhaBusca[]) porId.set(linha.id, linhaParaBusca(linha));
+
+  return [...porId.values()].slice(0, limite);
+}
+
 function linhaParaUsuario(linha: LinhaPerfil, email = ''): Usuario {
   return { 
     id: linha.id,

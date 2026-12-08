@@ -8,6 +8,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { extrairCodigo } from '../../rules/codigoConvite';
+import { appPath } from '../../utils/appPath';
 import { schemaCodigoConvite, type CodigoConviteForm } from '../../schemas/convite';
 import { CLASSE_INPUT, classeBotao } from '../ui';
 import { Icone } from './Icone';
@@ -15,7 +16,7 @@ import { Icone } from './Icone';
 // Valida o código/link digitado antes de navegar para a tela de convite:
 // 1. Conecta schemaCodigoConvite ao useForm via zodResolver.
 // 2. Observa o campo com watch('codigo') para manter o botão "Entrar" desabilitado enquanto vazio.
-// 3. No submit aprovado (handleSubmit -> aoEnviar), normaliza com extrairCodigo e abre convite.html?codigo=...
+// 3. No submit aprovado (handleSubmit -> aoEnviar), normaliza com extrairCodigo e abre a rota de convite.
 export function FormularioCodigoConvite() {
   const {
     register,
@@ -34,7 +35,7 @@ export function FormularioCodigoConvite() {
   function aoEnviar(dados: CodigoConviteForm): void {
     const codigo = extrairCodigo(dados.codigo);
     if (codigo) {
-      window.location.href = `convite.html?codigo=${encodeURIComponent(codigo)}`;
+      window.location.href = appPath(`/convite/?codigo=${encodeURIComponent(codigo)}`);
     }
   }
 

@@ -6,6 +6,7 @@
 'use client';
 
 import type { MeuGrupo } from '../../data/consultasGrupos';
+import { appPath } from '../../utils/appPath';
 import type { StatusPeriodo } from '../../utils/periodo';
 import { classeBotao } from '../ui';
 import { CartaoGrupo } from './CartaoGrupo';
@@ -42,7 +43,7 @@ export function ListaGrupos({ grupos }: ListaGruposProps) {
           Você ainda não está em nenhum grupo. Crie um ou entre por um link de convite.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <a href="criar-grupo.html" className={classeBotao('primary', 'padrao')}>
+          <a href={appPath('/criar-grupo/')} className={classeBotao('primary', 'padrao')}>
             Criar grupo
           </a>
         </div>

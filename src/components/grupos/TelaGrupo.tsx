@@ -12,6 +12,7 @@ import type { Atividade } from '../../data/modelo';
 import { useGrupoCompleto } from '../../hooks/useGrupoCompleto';
 import { decidirSaida, podeGerenciar } from '../../rules/donoGrupo';
 import { grupoEncerrado } from '../../rules/encerramento';
+import { appPath } from '../../utils/appPath';
 import type { StatusPeriodo } from '../../utils/periodo';
 import { classeBotao } from '../ui';
 import { AbasGrupo, type OpcaoAbaGrupo } from './AbasGrupo';
@@ -102,7 +103,7 @@ export function TelaGrupo() {
   if (estado.tipo === 'carregando') {
     return (
       <>
-        <CabecalhoPagina titulo="Grupo" voltarPara="/grupos" />
+        <CabecalhoPagina titulo="Grupo" voltarPara="/grupos/" />
         <div className="mt-4 flex items-center justify-center gap-2 rounded-[18px] bg-surface px-6 py-12 text-[15px] text-ink-2">
           <Icone nome="Loader2" tamanho={20} classe="animate-spin" />
           <span>Carregando grupo...</span>
@@ -121,7 +122,7 @@ export function TelaGrupo() {
             titulo="Grupo não informado"
             texto="Falta o parâmetro ?id= na URL. Volte para a lista de grupos e escolha um grupo."
             acao={
-              <a href="/grupos" className={classeBotao('primary', 'padrao')}>
+              <a href={appPath('/grupos/')} className={classeBotao('primary', 'padrao')}>
                 Voltar para Grupos
               </a>
             }
@@ -134,14 +135,14 @@ export function TelaGrupo() {
   if (estado.tipo === 'nao-encontrado') {
     return (
       <>
-        <CabecalhoPagina titulo="Grupo" voltarPara="/grupos" />
+        <CabecalhoPagina titulo="Grupo" voltarPara="/grupos/" />
         <div className="mt-4">
           <EstadoVazio
             iconeNome="CircleHelp"
             titulo="Grupo não encontrado"
             texto="Esse grupo não existe ou você não tem acesso. Volte para a lista de grupos."
             acao={
-              <a href="/grupos" className={classeBotao('primary', 'padrao')}>
+              <a href={appPath('/grupos/')} className={classeBotao('primary', 'padrao')}>
                 Voltar para Grupos
               </a>
             }
@@ -154,7 +155,7 @@ export function TelaGrupo() {
   if (estado.tipo === 'erro') {
     return (
       <>
-        <CabecalhoPagina titulo="Grupo" voltarPara="/grupos" />
+        <CabecalhoPagina titulo="Grupo" voltarPara="/grupos/" />
         <div role="alert" className="mt-4">
           <EstadoVazio
             iconeNome="CircleHelp"
@@ -169,7 +170,7 @@ export function TelaGrupo() {
                 >
                   Tentar de novo
                 </button>
-                <a href="/grupos" className={classeBotao('secondary', 'padrao')}>
+                <a href={appPath('/grupos/')} className={classeBotao('secondary', 'padrao')}>
                   Voltar para Grupos
                 </a>
               </>
@@ -214,7 +215,7 @@ export function TelaGrupo() {
     <>
       <CabecalhoPagina
         titulo={dados.grupo.nome}
-        voltarPara="/grupos"
+        voltarPara="/grupos/"
         direita={
           mostrarGerenciar ? (
             <button
@@ -249,6 +250,8 @@ export function TelaGrupo() {
             encerrado={encerrado}
             status={status}
             aoPostar={abrirPostar}
+            podeExcluir={dados.souDono && !encerrado}
+            aoConcluir={recarregar}
           />
         )}
         {abaAtual === 'ranking' && <PainelRanking dados={dados} />}

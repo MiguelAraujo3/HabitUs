@@ -16,11 +16,14 @@ export interface PainelFeedProps {
   encerrado: boolean;
   status: StatusPeriodo;
   aoPostar: () => void;
+  // S1-49: só dono + grupo aberto; PainelFeed repassa às CartaoPostagemGrupo.
+  podeExcluir?: boolean;
+  aoConcluir?: () => void;
 }
 
 // Equivalente React de criarPainelFeed (src/views/grupo.ts): exibe EstadoVazio quando não há
 // conclusões (com botão "Postar conclusão" só quando em andamento) ou a lista de CartaoPostagemGrupo.
-export function PainelFeed({ postagens, encerrado, status, aoPostar }: PainelFeedProps) {
+export function PainelFeed({ postagens, encerrado, status, aoPostar, podeExcluir = false, aoConcluir }: PainelFeedProps) {
   if (postagens.length === 0) {
     const podePostarAqui = !encerrado && status === 'andamento';
     return (
@@ -50,6 +53,8 @@ export function PainelFeed({ postagens, encerrado, status, aoPostar }: PainelFee
         <CartaoPostagemGrupo
           key={post.id ?? `${post.usuario}-${post.quando}-${post.atividade}`}
           post={post}
+          podeExcluir={podeExcluir && post.id !== undefined}
+          aoConcluir={aoConcluir}
         />
       ))}
     </div>

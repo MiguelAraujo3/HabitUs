@@ -98,7 +98,7 @@ export async function executarConvite(): Promise<number> {
   testar(
     'schemaCodigoConvite aceita link completo com ?codigo=',
     schemaCodigoConvite.safeParse({
-      codigo: 'https://habitus.app/convite.html?codigo=ABCD2345',
+      codigo: 'https://habitus.app/convite/?codigo=ABCD2345',
     }).success
   );
   testar(

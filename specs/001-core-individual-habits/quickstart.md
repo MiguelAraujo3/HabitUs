@@ -13,7 +13,7 @@
 
 ```bash
 # Clone repo (if not already)
-cd habit-tracker
+cd HabitUs
 
 # Install dependencies (Vite only)
 npm install

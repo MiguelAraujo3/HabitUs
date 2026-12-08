@@ -60,5 +60,15 @@ export async function executarRanking(): Promise<number> {
   // calcularPosicoes (US19) continua
   testar('calcularPosicoes denso', calcularPosicoes([{ pontos: 1 }, { pontos: 1 }, { pontos: 0 }]).map((x) => x.posicao).join(',') === '1,1,2');
 
+  // S1-49: excluir uma conclusão desconta pontos sozinho (ranking derivado); testa remoção de conclusão.
+  {
+    const comExclusao = somarPontosPorMembro(membros, conclusoes, atividades, 'g1');
+    const conclusaoRemovida = conclusoes.find((c) => c.idUsuario === 'u1' && c.idAtividade === 'a1')!;
+    const semExclusao = somarPontosPorMembro(membros, conclusoes.filter((c) => c !== conclusaoRemovida), atividades, 'g1');
+    const pontosCom = comExclusao.find((m) => m.membroId === 'u1')?.pontos ?? 0;
+    const pontosSem = semExclusao.find((m) => m.membroId === 'u1')?.pontos ?? 0;
+    testar('remover conclusao desconta pontos sozinho', pontosSem === pontosCom - 5);
+  }
+
   return erros;
 }

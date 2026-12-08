@@ -6,6 +6,7 @@
 'use client';
 
 import type { MeuGrupo } from '../../data/consultasGrupos';
+import { appPath } from '../../utils/appPath';
 import { formatarDia, type StatusPeriodo } from '../../utils/periodo';
 import { textoMembros } from '../grupos';
 import { ChipCategoria } from './ChipCategoria';
@@ -29,14 +30,14 @@ function textoPrazo(grupo: MeuGrupo, status: StatusPeriodo): string {
 }
 
 // Componente apresentacional controlado por props: recebe o resumo MeuGrupo e o status da seção,
-// montando o link direto para grupo.html?id=... e ocultando o ranking enquanto o grupo não começou.
+// montando o link direto para o grupo e ocultando o ranking enquanto o grupo não começou.
 export function CartaoGrupo({ grupo, status }: CartaoGrupoProps) {
   const prazo = textoPrazo(grupo, status);
 
   return (
     <li>
       <a
-        href={`grupo.html?id=${encodeURIComponent(grupo.id)}`}
+        href={appPath(`/grupo/?id=${encodeURIComponent(grupo.id)}`)}
         className="flex items-center gap-3 p-4 hover:bg-surface-2"
       >
         <div className="min-w-0 flex-1 space-y-1.5">

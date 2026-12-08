@@ -143,14 +143,14 @@ export async function executarGrupo(): Promise<number> {
   testar(
     'montarLinkConvite gera o mesmo link para base com e sem barra final',
     montarLinkConvite('AB23CD45', 'https://x.com/app') ===
-      'https://x.com/app/convite.html?codigo=AB23CD45' &&
+      'https://x.com/app/convite/?codigo=AB23CD45' &&
       montarLinkConvite('AB23CD45', 'https://x.com/app/') ===
-        'https://x.com/app/convite.html?codigo=AB23CD45',
+        'https://x.com/app/convite/?codigo=AB23CD45',
   );
   testar(
     'montarLinkConvite codifica código com caracteres especiais',
     montarLinkConvite('a b&c=1', 'https://x.com/app/') ===
-      'https://x.com/app/convite.html?codigo=a%20b%26c%3D1',
+      'https://x.com/app/convite/?codigo=a%20b%26c%3D1',
   );
 
   let roundTripOk = true;

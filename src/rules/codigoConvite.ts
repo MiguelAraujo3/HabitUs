@@ -52,5 +52,5 @@ export function extrairCodigo(entrada: string): string | null {
 // de ler window.location.origin, permitindo testar todos os formatos de barra final sem navegador.
 export function montarLinkConvite(codigo: string, baseUrl: string): string {
   const base = `${baseUrl.replace(/\/+$/, '')}/`;
-  return `${base}convite.html?codigo=${encodeURIComponent(codigo)}`;
+  return `${base}convite/?codigo=${encodeURIComponent(codigo)}`;
 }
