@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAutenticacao } from '../../contexts/AuthContext';
 import {
   encerrarSessao,
   getHabitStreak,
   getHabitsByUser,
+  getUserByEmailOrUsername,
   getUserById,
   getPostsByUser,
   type SequenciaHabito,
+  type Usuario,
   updateUser,
 } from '../../data';
 import * as repoCurtidas from '../../data/curtidas';
@@ -27,6 +29,7 @@ type HabitoComSequencia = Habito & {
 
 interface DadosCarregadosPerfil {
   idUsuario: string;
+  perfil: Usuario;
   habitos: HabitoComSequencia[];
   postagens: PostagemFeed[];
 }
@@ -34,6 +37,8 @@ interface DadosCarregadosPerfil {
 export function Perfil() {
   const { usuario, carregando: carregandoUsuario, recarregar } = useAutenticacao();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const usernameParametro = searchParams.get('usuario')?.trim().toLowerCase() ?? '';
   const [dadosPerfil, setDadosPerfil] = useState<DadosCarregadosPerfil | null>(null);
   const [carregandoDados, setCarregandoDados] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -48,9 +53,9 @@ export function Perfil() {
   useEffect(() => {
     if (carregandoUsuario) return;
 
-    if (!usuario) {
+    if (!usuario && !usernameParametro) {
       setDadosPerfil(null);
-      setErro(null);
+      setErro('Não há usuário autenticado para carregar este perfil.');
       setCarregandoDados(false);
       return;
     }
@@ -63,9 +68,18 @@ export function Perfil() {
 
     async function carregarDados(): Promise<void> {
       try {
+        const perfil =
+          usernameParametro
+            ? await getUserByEmailOrUsername(usernameParametro)
+            : usuarioAtual;
+
+        if (!perfil) {
+          throw new Error('Usuário não encontrado.');
+        }
+
         const [habitos, postagens] = await Promise.all([
-          getHabitsByUser(usuarioAtual.id),
-          getPostsByUser(usuarioAtual.id),
+          getHabitsByUser(perfil.id),
+          getPostsByUser(perfil.id),
         ]);
         const [habitosComSequencia, postagensComDetalhes] = await Promise.all([
           Promise.all(
@@ -84,7 +98,9 @@ export function Perfil() {
                 comentarios.map(async (comentario) => ({
                   ...comentario,
                   autor:
-                    comentario.idUsuario === usuarioAtual.id
+                    comentario.idUsuario === perfil.id
+                      ? perfil
+                      : comentario.idUsuario === usuarioAtual?.id
                       ? usuarioAtual
                       : await getUserById(comentario.idUsuario),
                 }))
@@ -95,7 +111,7 @@ export function Perfil() {
 
               return {
                 ...postagem,
-                autor: usuarioAtual,
+                autor: perfil,
                 habito: habito
                   ? {
                       id: habito.id,
@@ -105,7 +121,7 @@ export function Perfil() {
                   : null,
                 curtidas: curtidas.length,
                 curtiu: curtidas.some(
-                  (curtida) => curtida.idUsuario === usuarioAtual.id
+                  (curtida) => curtida.idUsuario === usuarioAtual?.id
                 ),
                 comentarios: comentariosComAutor,
               };
@@ -115,7 +131,8 @@ export function Perfil() {
 
         if (ativo) {
           setDadosPerfil({
-            idUsuario: usuarioAtual.id,
+            idUsuario: perfil.id,
+            perfil,
             habitos: habitosComSequencia,
             postagens: postagensComDetalhes,
           });
@@ -138,7 +155,7 @@ export function Perfil() {
     return () => {
       ativo = false;
     };
-  }, [carregandoUsuario, usuario]);
+  }, [carregandoUsuario, usuario, usernameParametro]);
 
   if (carregandoUsuario || carregandoDados) {
     return (
@@ -156,23 +173,16 @@ export function Perfil() {
     );
   }
 
-  if (!usuario) {
-    return (
-      <p className="text-sm text-red-700" role="alert">
-        Não há usuário autenticado para carregar este perfil.
-      </p>
-    );
-  }
-
-  const perfilAtual = usuario;
-
-  if (!dadosPerfil || dadosPerfil.idUsuario !== usuario.id) {
+  if (!dadosPerfil) {
     return (
       <p className="text-sm text-brand-light-gray" role="status">
         Carregando os dados do perfil...
       </p>
     );
   }
+
+  const perfilAtual = dadosPerfil.perfil;
+  const ehPerfilProprio = Boolean(usuario && usuario.id === perfilAtual.id);
 
   const habitosAtivos = dadosPerfil.habitos.filter((habito) => habito.ativo);
   const recordista = dadosPerfil.habitos.reduce<HabitoComSequencia | null>(
@@ -263,7 +273,8 @@ export function Perfil() {
   }
 
   async function alternarCurtida(idPostagem: string): Promise<void> {
-    const resultado = await repoCurtidas.alternarCurtida(idPostagem, perfilAtual.id);
+    if (!usuario) throw new Error('Entre na sua conta para curtir esta postagem.');
+    const resultado = await repoCurtidas.alternarCurtida(idPostagem, usuario.id);
     setDadosPerfil((atual) =>
       atual
         ? {
@@ -318,17 +329,18 @@ export function Perfil() {
     idPostagem: string,
     texto: string
   ): Promise<void> {
+    if (!usuario) throw new Error('Entre na sua conta para comentar.');
     const comentario = await repoComentarios.criar({
       idPostagem,
-      idUsuario: perfilAtual.id,
+      idUsuario: usuario.id,
       texto,
     });
     const comentarioComAutor: ComentarioFeed = {
       ...comentario,
       autor: {
-        id: perfilAtual.id,
-        name: perfilAtual.name,
-        username: perfilAtual.username,
+        id: usuario.id,
+        name: usuario.name,
+        username: usuario.username,
       },
     };
 
@@ -379,7 +391,7 @@ export function Perfil() {
       aria-labelledby="titulo-perfil"
     >
       <div className="min-h-35 bg-(--lima) px-9 py-7 text-[11px] font-extrabold tracking-[.16em] max-[700px]:min-h-30 max-[700px]:px-5 max-[700px]:py-6">
-        <span>HABITUS · SEU ESPAÇO</span>
+        <span>{ehPerfilProprio ? 'HABITUS · SEU ESPAÇO' : 'HABITUS · PERFIL PÚBLICO'}</span>
       </div>
 
       <div className="px-9 pb-9 max-[700px]:px-5 max-[700px]:pb-6">
@@ -387,7 +399,7 @@ export function Perfil() {
           className="relative -mt-10.5 mb-6 grid size-22 place-items-center rounded-3xl border-[5px] border-white bg-brand-dark text-[28px] font-extrabold text-(--lima)"
           aria-hidden="true"
         >
-          {obterIniciais(usuario)}
+          {obterIniciais(perfilAtual)}
         </div>
 
         <p className="mb-2 text-[13px] text-brand-light-gray">
@@ -398,13 +410,16 @@ export function Perfil() {
           id="titulo-perfil"
           className="mb-6 text-[clamp(26px,4vw,34px)] font-extrabold tracking-[-.04em]"
         >
-          Meu perfil
+          {ehPerfilProprio ? 'Meu perfil' : 'Perfil'}
         </h1>
 
-        <h2 className="text-[22px] font-bold">{usuario.name}</h2>
-        <p className="mt-1 text-sm text-brand-blue">@{usuario.username}</p>
+        <h2 className="text-[22px] font-bold">{perfilAtual.name}</h2>
+        <p className="mt-1 text-sm text-brand-blue">@{perfilAtual.username}</p>
         <p className="mt-4.5 mb-6 leading-[1.7] whitespace-pre-wrap text-brand-light-gray">
-          {usuario.profileDescription || 'Você ainda não adicionou uma descrição.'}
+          {perfilAtual.profileDescription ||
+            (ehPerfilProprio
+              ? 'Você ainda não adicionou uma descrição.'
+              : 'Este usuário ainda não adicionou uma descrição.')}
         </p>
 
         <div className="mb-6 grid gap-4 sm:grid-cols-2">
@@ -420,26 +435,28 @@ export function Perfil() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {!editando && (
+        {ehPerfilProprio && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!editando && (
+              <button
+                type="button"
+                onClick={abrirEdicao}
+                disabled={saindo || salvando}
+                className="cursor-pointer rounded-[10px] border border-(--line) bg-brand-dark px-5 py-2.75 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Editar perfil
+              </button>
+            )}
             <button
               type="button"
-              onClick={abrirEdicao}
+              onClick={sair}
               disabled={saindo || salvando}
-              className="cursor-pointer rounded-[10px] border border-(--line) bg-brand-dark px-5 py-2.75 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              className="cursor-pointer rounded-[10px] bg-(--chama-ink) px-5 py-2.75 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Editar perfil
+              {saindo ? 'Saindo...' : 'Sair'}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={sair}
-            disabled={saindo || salvando}
-            className="cursor-pointer rounded-[10px] bg-(--chama-ink) px-5 py-2.75 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {saindo ? 'Saindo...' : 'Sair'}
-          </button>
-        </div>
+          </div>
+        )}
 
         {erroAcao && (
           <p role="alert" className="mt-4 rounded-lg bg-(--chama-bg) p-3 text-sm text-(--chama-ink)">
@@ -532,7 +549,9 @@ export function Perfil() {
           </h3>
           {dadosPerfil.habitos.length === 0 ? (
             <p className="text-sm text-brand-light-gray">
-              Você ainda não criou hábitos.
+              {ehPerfilProprio
+                ? 'Você ainda não criou hábitos.'
+                : 'Este usuário ainda não criou hábitos.'}
             </p>
           ) : (
             <ul className="space-y-3">
@@ -561,7 +580,9 @@ export function Perfil() {
           </h3>
           {dadosPerfil.postagens.length === 0 ? (
             <p className="text-sm text-brand-light-gray">
-              Você ainda não publicou nenhuma postagem.
+              {ehPerfilProprio
+                ? 'Você ainda não publicou nenhuma postagem.'
+                : 'Este usuário ainda não publicou nenhuma postagem.'}
             </p>
           ) : (
             <ul className="space-y-4">
@@ -569,7 +590,7 @@ export function Perfil() {
                 <CartaoPostagem
                   key={postagem.id}
                   postagem={postagem}
-                  idUsuarioAtual={perfilAtual.id}
+                  idUsuarioAtual={usuario?.id ?? null}
                   aoCurtir={alternarCurtida}
                   aoEditar={editarPostagem}
                   aoExcluir={excluirPostagem}
