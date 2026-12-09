@@ -82,7 +82,7 @@ function FormLogin({ onSucesso, onTrocar }: PropsForm) {
       <div className="flex items-center justify-between mt-6 text-sm">
         <a href="#" className={classeLink}>Esqueceu a senha?</a>
         <button type="button" onClick={onTrocar} className={classeLink}>
-          Faça o seu registo
+          Faça o seu registro
         </button>
       </div>
     </form>
