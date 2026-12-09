@@ -4,7 +4,6 @@
 
 import { icone } from './icones';
 import { visualDaCategoria, VISUAL_CATEGORIAS, type FamiliaCor } from './categoriasVisual';
-import { appPath } from '../utils/appPath';
 import type { StatusPeriodo } from '../utils/periodo';
 
 export type FilhoDom = Node | string | null | undefined | false;
@@ -550,7 +549,7 @@ export function criarCabecalhoPagina({ titulo, voltarPara, direita }: OpcoesCabe
     if (window.history.length > 1) {
       window.history.back();
     } else {
-      window.location.href = appPath(voltarPara);
+      window.location.href = voltarPara;
     }
   });
 
@@ -650,7 +649,7 @@ export function criarGradeCategorias({ valor = '', aoMudar }: OpcoesGradeCategor
 
 export function criarLogo(tamanho = 24): HTMLImageElement {
   const logo = criarElemento('img', 'block h-auto max-w-full');
-  logo.src = appPath('/images/logo.png');
+  logo.src = '/images/habitus-wordmark.png';
   logo.alt = 'HabitUs';
   logo.style.width = `${tamanho * 7}px`;
   return logo;

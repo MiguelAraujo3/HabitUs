@@ -30,7 +30,7 @@ export function CartaoPostagemGrupo({ post, podeExcluir = false, aoConcluir }: C
   const destino = appPath(
     post.voce ? '/perfil/' : `/perfil/?usuario=${encodeURIComponent(post.usuario)}`,
   );
-  const devePersistir = Boolean(post.id && post.idUsuarioAtual && post.persistirNoBanco !== false);
+  // US20/S1-45: curtidas + comentários persistidos por idConclusaoGrupo.
 
   const [curtidas, setCurtidas] = useState<number>(post.curtidas ?? 0);
   const [curtiu, setCurtiu] = useState<boolean>(Boolean(post.curtiu));
@@ -52,6 +52,21 @@ export function CartaoPostagemGrupo({ post, podeExcluir = false, aoConcluir }: C
 
   const inputComentarioRef = useRef<HTMLInputElement>(null);
 
+  // Sincronização pós-recarregar (S1-45): props atualizadas sobrescrevem cache local; otimista local permanece até props mudarem.
+  useEffect(() => {
+    setCurtidas(post.curtidas ?? 0);
+  }, [post.curtidas]);
+
+  useEffect(() => {
+    setCurtiu(Boolean(post.curtiu));
+  }, [post.curtiu]);
+
+  useEffect(() => {
+    const novos = post.listaComentarios ?? [];
+    setComentarios([...novos]);
+    setTotalComentarios(post.listaComentarios ? novos.length : (post.comentarios ?? 0));
+  }, [post.listaComentarios, post.comentarios]);
+
   useEffect(() => {
     if (comentariosAbertos) {
       inputComentarioRef.current?.focus();
@@ -70,6 +85,16 @@ export function CartaoPostagemGrupo({ post, podeExcluir = false, aoConcluir }: C
     if (curtindo) return;
     setErroCurtida('');
 
+    const idUsuario = post.idUsuarioAtual ?? post.usuarioAtual?.id;
+
+    // Não permite estado local enganoso quando não há como persistir.
+    if (!post.id || !idUsuario) {
+      const mensagem = 'Faça login novamente para curtir/comentar.';
+      setErroCurtida(mensagem);
+      mostrarToast(mensagem);
+      return;
+    }
+
     const curtiuAnterior = curtiu;
     const curtidasAnterior = curtidas;
     const proximoCurtiu = !curtiuAnterior;
@@ -79,22 +104,20 @@ export function CartaoPostagemGrupo({ post, podeExcluir = false, aoConcluir }: C
     setCurtiu(proximoCurtiu);
     setCurtidas(proximoCurtidas);
 
-    if (devePersistir && post.id && post.idUsuarioAtual) {
-      setCurtindo(true);
-      try {
-        const resultado = await alternarCurtidaConclusaoGrupo(post.id, post.idUsuarioAtual);
-        setCurtiu(resultado.curtiu);
-        setCurtidas(resultado.total);
-      } catch (erro: unknown) {
-        setCurtiu(curtiuAnterior);
-        setCurtidas(curtidasAnterior);
-        const mensagem =
-          erro instanceof Error ? erro.message : 'Não foi possível atualizar a curtida.';
-        setErroCurtida(mensagem);
-        mostrarToast(mensagem);
-      } finally {
-        setCurtindo(false);
-      }
+    setCurtindo(true);
+    try {
+      const resultado = await alternarCurtidaConclusaoGrupo(post.id, idUsuario);
+      setCurtiu(resultado.curtiu);
+      setCurtidas(resultado.total);
+    } catch (erro: unknown) {
+      setCurtiu(curtiuAnterior);
+      setCurtidas(curtidasAnterior);
+      const mensagem =
+        erro instanceof Error ? erro.message : 'Não foi possível atualizar a curtida.';
+      setErroCurtida(mensagem);
+      mostrarToast(mensagem);
+    } finally {
+      setCurtindo(false);
     }
   }
 
@@ -111,45 +134,39 @@ export function CartaoPostagemGrupo({ post, podeExcluir = false, aoConcluir }: C
 
     setErroComentario('');
 
-    if (devePersistir && post.id && idUsuario) {
-      setEnviandoComentario(true);
-      try {
-        const criado = await criarComentario({
-          idConclusaoGrupo: post.id,
-          idUsuario,
-          texto,
-        });
-        const novoItem: ComentarioConclusaoGrupo = {
-          id: criado.id,
-          nome: nomeAutor,
-          usuario: usernameAutor,
-          texto: criado.texto,
-          dataHora: criado.dataHora,
-        };
-        setComentarios((atual) => [...atual, novoItem]);
-        setTotalComentarios((atual) => atual + 1);
-        setTextoComentario('');
-      } catch (erro: unknown) {
-        const mensagem =
-          erro instanceof Error ? erro.message : 'Não foi possível publicar o comentário.';
-        setErroComentario(mensagem);
-        mostrarToast(mensagem);
-      } finally {
-        setEnviandoComentario(false);
-      }
+    // Não permite comentário local enganoso quando não há como persistir.
+    if (!post.id || !idUsuario) {
+      const mensagem = 'Faça login novamente para curtir/comentar.';
+      setErroComentario(mensagem);
+      mostrarToast(mensagem);
       return;
     }
 
-    const novoLocal: ComentarioConclusaoGrupo = {
-      id: crypto.randomUUID(),
-      nome: nomeAutor,
-      usuario: usernameAutor,
-      texto,
-      dataHora: new Date().toISOString(),
-    };
-    setComentarios((atual) => [...atual, novoLocal]);
-    setTotalComentarios((atual) => atual + 1);
-    setTextoComentario('');
+    setEnviandoComentario(true);
+    try {
+      const criado = await criarComentario({
+        idConclusaoGrupo: post.id,
+        idUsuario,
+        texto,
+      });
+      const novoItem: ComentarioConclusaoGrupo = {
+        id: criado.id,
+        nome: nomeAutor,
+        usuario: usernameAutor,
+        texto: criado.texto,
+        dataHora: criado.dataHora,
+      };
+      setComentarios((atual) => [...atual, novoItem]);
+      setTotalComentarios((atual) => atual + 1);
+      setTextoComentario('');
+    } catch (erro: unknown) {
+      const mensagem =
+        erro instanceof Error ? erro.message : 'Não foi possível publicar o comentário.';
+      setErroComentario(mensagem);
+      mostrarToast(mensagem);
+    } finally {
+      setEnviandoComentario(false);
+    }
   }
 
   return (

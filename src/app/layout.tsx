@@ -2,12 +2,11 @@ import type { Metadata } from 'next';
 import '../styles/grupos.css';
 import { ProvedorAutenticacao } from '../contexts/AuthContext';
 import { ProtegerRotas } from '../components/ProtegerRotas';
-import { appPath } from '../utils/appPath';
 export const metadata: Metadata = {
   title: 'HabitUs',
   description: 'Acompanhamento de hábitos e grupos — HabitUs',
   icons: {
-    icon: appPath('/images/favicon.png'),
+    icon: '/images/habiti-h.png',
   },
 };
 

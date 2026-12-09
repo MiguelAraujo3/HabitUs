@@ -6,7 +6,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAutenticacao } from '../../contexts/AuthContext';
 import { entrar, createUser } from '../../services/index';
-import { appPath } from '../../utils/appPath';
 import {
   schemaLogin,
   schemaCadastro,
@@ -80,9 +79,10 @@ function FormLogin({ onSucesso, onTrocar }: PropsForm) {
       <button type="submit" disabled={isSubmitting} className={classeBotao}>
         {isSubmitting ? 'ENTRANDO...' : 'ENTRAR'}
       </button>
-      <div className="mt-6 flex justify-center text-sm">
+      <div className="flex items-center justify-between mt-6 text-sm">
+        <a href="#" className={classeLink}>Esqueceu a senha?</a>
         <button type="button" onClick={onTrocar} className={classeLink}>
-          Faça o seu registo
+          Faça o seu registro
         </button>
       </div>
     </form>
@@ -146,7 +146,7 @@ function FormCadastro({ onSucesso, onTrocar }: PropsForm) {
       ))}
       {erro && <p role="alert" className="text-sm text-red-300">{erro}</p>}
       <button type="submit" disabled={isSubmitting} className={classeBotao}>
-        {isSubmitting ? 'REGISTANDO...' : 'REGISTAR'}
+        {isSubmitting ? 'REGISTRANDO...' : 'REGISTRAR'}
       </button>
       <div className="flex justify-center mt-1 text-sm">
         <button type="button" onClick={onTrocar} className={classeLink}>
@@ -182,7 +182,7 @@ export default function LoginPage() {
     <main className="min-h-screen flex items-center justify-center p-4">
       <div className="auth-card p-8 rounded-xl shadow-2xl w-full max-w-md border border-brand-blue">
         <h1 className="mb-8 mx-auto w-full max-w-64">
-          <img src={appPath('/images/logo.png')} alt="HabitUs" className="block h-auto w-full" />
+          <img src="/images/habitus-wordmark.png" alt="HabitUs" className="block h-auto w-full" />
         </h1>
         {modo === 'login' ? (
           <FormLogin onSucesso={concluir} onTrocar={() => setModo('cadastro')} />

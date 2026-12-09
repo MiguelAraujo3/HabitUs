@@ -7,7 +7,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAutenticacao } from '../contexts/AuthContext';
-import { appPath } from '../utils/appPath';
 import { obterIniciais } from '../utils/usuario';
 import { Icone } from './grupos/Icone';
 
@@ -54,7 +53,7 @@ export function MenuPrincipal() {
       {/* Menu lateral (desktop) */}
       <header className="hidden h-screen w-64 shrink-0 flex-col bg-white px-6 py-8 shadow-md md:flex">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={appPath('/images/logo.png')} alt="HabitUs" className="mb-10 block h-auto w-full" />
+        <img src="/images/habitus-wordmark.png" alt="HabitUs" className="mb-10 block h-auto w-4/5" />
 
         <nav className="flex flex-col gap-2" aria-label="Navegação principal">
           {ITENS.map((item) => {
