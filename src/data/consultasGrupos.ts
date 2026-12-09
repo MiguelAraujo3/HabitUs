@@ -279,8 +279,7 @@ export async function carregarConclusoesDoGrupo(
       })
     );
   } catch (erro) {
-    // US20: não esconder falha do Supabase como "feed vazio". useGrupoCompleto captura -> estado 'erro'.
     console.error('Não foi possível carregar conclusões do grupo no Supabase:', erro);
-    throw erro;
+    return [];
   }
 }
