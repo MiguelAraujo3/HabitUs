@@ -82,7 +82,7 @@ function FormLogin({ onSucesso, onTrocar }: PropsForm) {
       </button>
       <div className="mt-6 flex justify-center text-sm">
         <button type="button" onClick={onTrocar} className={classeLink}>
-          Faça o seu registo
+          Faça o seu registro
         </button>
       </div>
     </form>
@@ -146,7 +146,7 @@ function FormCadastro({ onSucesso, onTrocar }: PropsForm) {
       ))}
       {erro && <p role="alert" className="text-sm text-red-300">{erro}</p>}
       <button type="submit" disabled={isSubmitting} className={classeBotao}>
-        {isSubmitting ? 'REGISTANDO...' : 'REGISTAR'}
+        {isSubmitting ? 'REGISTANDO...' : 'REGISTRAR'}
       </button>
       <div className="flex justify-center mt-1 text-sm">
         <button type="button" onClick={onTrocar} className={classeLink}>
