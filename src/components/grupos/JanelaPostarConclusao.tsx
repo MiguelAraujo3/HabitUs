@@ -11,6 +11,7 @@ import type { ConclusaoGrupo, Grupo } from '../../data/modelo';
 import { podePostar } from '../../rules/conclusaoGrupo';
 import { mensagemErroConclusao, postarConclusao } from '../../services/conclusaoGrupo';
 import { verificarAntesDePostar } from '../../services/encerramentoGrupo';
+import { appPath } from '../../utils/appPath';
 import { lerEreduzirImagem, validarFoto } from '../../utils/imagem';
 import { JanelaModal } from '../habitos/JanelaModal';
 import { CLASSE_INPUT, classeBotao, juntar, mostrarToast } from '../ui';
@@ -323,7 +324,7 @@ function FormularioPostarConclusao({
 
       <AvisoGrupo tom="info" iconeNome="Info">
         Publicar não marca nenhum hábito seu. Para registrar, vá em{' '}
-        <a href="habitos.html" className="underline">
+        <a href={appPath('/habitos/')} className="underline">
           Hoje
         </a>
         .

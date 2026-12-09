@@ -6,6 +6,7 @@
 
 import { AvatarIniciais } from './AvatarIniciais';
 import { Icone } from './Icone';
+import { appPath } from '../../utils/appPath';
 
 export interface LinhaMembroProps {
   nome: string;
@@ -26,7 +27,9 @@ export function LinhaMembro({
   podeRemover,
   aoRemover,
 }: LinhaMembroProps) {
-  const destinoPerfil = voce ? 'perfil.html' : `perfil.html?usuario=${encodeURIComponent(usuario)}`;
+  const destinoPerfil = appPath(
+    voce ? '/perfil/' : `/perfil/?usuario=${encodeURIComponent(usuario)}`,
+  );
 
   return (
     <li className="flex items-center gap-3 px-4 py-3">

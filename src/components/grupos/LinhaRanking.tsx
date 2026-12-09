@@ -3,6 +3,7 @@
 // Rubrica: Componentes React.
 
 import { juntar } from '../ui';
+import { appPath } from '../../utils/appPath';
 import { AvatarIniciais } from './AvatarIniciais';
 
 export interface LinhaRankingProps {
@@ -16,7 +17,9 @@ export interface LinhaRankingProps {
 // Equivalente React de criarLinhaRanking (components/grupos.ts): destaca a linha do usuário atual,
 // exibe posição (1º, 2º...), avatar de iniciais, link para o perfil e pontuação acumulada.
 export function LinhaRanking({ posicao, nome, usuario, pontos, voce }: LinhaRankingProps) {
-  const destinoPerfil = voce ? 'perfil.html' : `perfil.html?usuario=${encodeURIComponent(usuario)}`;
+  const destinoPerfil = appPath(
+    voce ? '/perfil/' : `/perfil/?usuario=${encodeURIComponent(usuario)}`,
+  );
 
   return (
     <li className={juntar('relative flex items-center gap-3 px-4 py-3', voce && 'bg-action-tint')}>

@@ -12,6 +12,7 @@ import { CabecalhoPagina } from '../../components/grupos/CabecalhoPagina';
 import { FormularioCriarGrupo } from '../../components/grupos/FormularioCriarGrupo';
 import { PainelHabitosDeHoje } from '../../components/habitos/PainelHabitosDeHoje';
 import { useAutenticacao } from '../../contexts/AuthContext';
+import { appPath } from '../../utils/appPath';
 
 // Monta o layout da tela de criação de grupo e protege a rota contra acesso anônimo:
 // 1. Consome { usuario, carregando } do AuthContext via hook useAutenticacao.
@@ -24,7 +25,7 @@ export default function PaginaCriarGrupo() {
   useEffect(() => {
     if (carregando || usuario) return;
     localStorage.setItem('destinoLogin', window.location.href);
-    window.location.href = '/index.html';
+    window.location.href = appPath('/login/');
   }, [carregando, usuario]);
 
   return (
@@ -36,7 +37,7 @@ export default function PaginaCriarGrupo() {
             {/* Evita exibir o formulário rapidamente antes do redirecionamento de quem não está logado */}
             {!carregando && usuario && (
               <>
-                <CabecalhoPagina titulo="Criar grupo" voltarPara="grupos.html" />
+                <CabecalhoPagina titulo="Criar grupo" voltarPara="/grupos/" />
                 <FormularioCriarGrupo />
               </>
             )}

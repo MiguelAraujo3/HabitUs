@@ -1,4 +1,5 @@
 import { obterUsuarioAtual } from '../data/index';
+import { appPath } from '../utils/appPath';
 
 export async function exigirLogin(): Promise<boolean> {
   const usuario = await obterUsuarioAtual();
@@ -8,7 +9,7 @@ export async function exigirLogin(): Promise<boolean> {
   }
 
   localStorage.setItem('destinoLogin', window.location.href);
-  window.location.href = '/index.html';
+  window.location.href = appPath('/login/');
 
   return false;
 }
