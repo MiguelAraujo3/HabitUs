@@ -228,7 +228,7 @@ export function TelaConvite() {
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <a href="habitos.html" className="mb-8">
         <img
-          src="/images/logo.png"
+          src="/images/habitus-wordmark.png"
           alt="HabitUs"
           className="block h-auto w-[154px] max-w-full"
         />

@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: 'HabitUs',
   description: 'Acompanhamento de hábitos e grupos — HabitUs',
   icons: {
-    icon: '/images/favicon.png',
+    icon: '/images/habiti-h.png',
   },
 };
 

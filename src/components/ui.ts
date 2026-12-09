@@ -649,7 +649,7 @@ export function criarGradeCategorias({ valor = '', aoMudar }: OpcoesGradeCategor
 
 export function criarLogo(tamanho = 24): HTMLImageElement {
   const logo = criarElemento('img', 'block h-auto max-w-full');
-  logo.src = '/images/logo.png';
+  logo.src = '/images/habitus-wordmark.png';
   logo.alt = 'HabitUs';
   logo.style.width = `${tamanho * 7}px`;
   return logo;
