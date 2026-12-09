@@ -11,6 +11,7 @@ import { useAutenticacao } from '../../contexts/AuthContext';
 import type { Grupo } from '../../data/modelo';
 import type { EstadoConvite } from '../../rules/convite';
 import { consultarConvite, entrarNoGrupo } from '../../services/convites';
+import { appPath } from '../../utils/appPath';
 import { classeBotao } from '../ui';
 import { CartaoEstadoConvite } from './CartaoEstadoConvite';
 
@@ -41,7 +42,7 @@ export function TelaConvite() {
 
     if (!usuario) {
       localStorage.setItem('destinoLogin', window.location.href);
-      window.location.href = '/index.html';
+      window.location.href = appPath('/login/');
       return;
     }
 
@@ -84,7 +85,7 @@ export function TelaConvite() {
 
     try {
       const grupo = await entrarNoGrupo(codigo, usuario.id);
-      window.location.assign(`grupo.html?id=${encodeURIComponent(grupo.id)}`);
+      window.location.assign(appPath(`/grupo/?id=${encodeURIComponent(grupo.id)}`));
     } catch (erro: unknown) {
       const mensagem =
         erro instanceof Error && erro.message.trim().length > 0
@@ -146,7 +147,7 @@ export function TelaConvite() {
           titulo="Convite inválido"
           texto="Esse link não leva a nenhum grupo. Peça um novo link a quem convidou você."
         >
-          <a href="grupos.html" className={classeBotao('primary', 'padrao', 'w-full')}>
+          <a href={appPath('/grupos/')} className={classeBotao('primary', 'padrao', 'w-full')}>
             Ir para Grupos
           </a>
         </CartaoEstadoConvite>
@@ -161,7 +162,7 @@ export function TelaConvite() {
           titulo="Você não pode entrar neste grupo"
           texto="O dono do grupo removeu você, e o acesso não pode ser recuperado por convite."
         >
-          <a href="grupos.html" className={classeBotao('secondary', 'padrao', 'w-full')}>
+          <a href={appPath('/grupos/')} className={classeBotao('secondary', 'padrao', 'w-full')}>
             Voltar para Grupos
           </a>
         </CartaoEstadoConvite>
@@ -178,7 +179,7 @@ export function TelaConvite() {
           meta={meta}
         >
           <a
-            href={`grupo.html?id=${encodeURIComponent(grupo.id)}`}
+            href={appPath(`/grupo/?id=${encodeURIComponent(grupo.id)}`)}
             className={classeBotao('primary', 'padrao', 'w-full')}
           >
             Abrir grupo
@@ -196,7 +197,7 @@ export function TelaConvite() {
           texto={`${grupo.nome} terminou e não aceita novos membros.`}
           meta={meta}
         >
-          <a href="grupos.html" className={classeBotao('secondary', 'padrao', 'w-full')}>
+          <a href={appPath('/grupos/')} className={classeBotao('secondary', 'padrao', 'w-full')}>
             Voltar para Grupos
           </a>
         </CartaoEstadoConvite>
@@ -226,9 +227,9 @@ export function TelaConvite() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <a href="habitos.html" className="mb-8">
+      <a href={appPath('/habitos/')} className="mb-8">
         <img
-          src="/images/habitus-wordmark.png"
+          src={appPath('/images/logo.png')}
           alt="HabitUs"
           className="block h-auto w-[154px] max-w-full"
         />
